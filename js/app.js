@@ -1,6 +1,8 @@
 import {
   SCALES, DEFAULTS, getScale, lettersOf, courseResult, summarize, requiredFinal, attendance,
+  midtermAverage, letterRanges,
 } from './rules.js';
+import { PASTELS, departmentCards, classCount } from './departments.js';
 import { load, save, uid, exportJson, importJson, sampleData } from './store.js';
 import { ACADEMIC_EVENTS, ACADEMIC_KINDS, ACADEMIC_SOURCE, ACADEMIC_YEAR, academicOn, academicUpcoming } from './academic.js';
 
@@ -12,7 +14,7 @@ let state = load();
 let calOffset = 0; // takvimde gösterilen ay (bugüne göre)
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'];
-const COLORS = ['#2b6cb0', '#2f855a', '#b7791f', '#9f7aea', '#d53f8c', '#dd6b20', '#319795', '#4c51bf', '#c05621', '#38a169'];
+
 const STATUS_TEXT = {
   passed: 'Geçti',
   conditional: 'Şartlı geçti',
@@ -50,10 +52,22 @@ function allCourses() {
   return state.semesters.flatMap((s) => s.courses);
 }
 
-function courseColor(course) {
+function coursePastel(course) {
+  if (course.color) return { bg: `color-mix(in srgb, ${course.color} 24%, #fff)`, ink: course.color };
   const idx = allCourses().findIndex((c) => c.id === course.id);
-  return course.color || COLORS[(idx < 0 ? 0 : idx) % COLORS.length];
+  return PASTELS[(idx < 0 ? 0 : idx) % PASTELS.length];
 }
+function courseColor(course) {
+  return course.color || coursePastel(course).ink;
+}
+const pastelVars = (c) => { const p = coursePastel(c); return `--pb:${p.bg};--pi:${p.ink};--c:${p.ink}`; };
+
+/** Düzenli sayfa başlığı: üst etiket, başlık, alt satır ve sağda eylemler. */
+function pageHead(kicker, title, sub = '', actions = '') {
+  return `<header class="page-h reveal"><div><div class="kicker">${kicker}</div><h1>${title}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${actions ? `<div class="row">${actions}</div>` : ''}</header>`;
+}
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const OPT = '<span class="opt-tag">Zorunlu değil</span>';
 
 function weekOf(dateStr, startStr) {
   if (!dateStr || !startStr) return null;
@@ -111,10 +125,11 @@ function ask(message, defaultValue) {
 }
 
 /* ---------------- yönlendirme ---------------- */
-const VIEWS = { ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
+const VIEWS = { kurulum: renderSetup, ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
 
 function route() {
-  const name = (location.hash || '#ozet').slice(1);
+  const fresh = !allCourses().length && !state.profile?.department;
+  const name = (location.hash || (fresh ? '#kurulum' : '#ozet')).slice(1);
   const fn = VIEWS[name] || renderSummary;
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === (VIEWS[name] ? name : 'ozet')));
   renderSemesterSelect();
@@ -139,81 +154,129 @@ $('#semesterSelect').addEventListener('change', (e) => {
 });
 window.addEventListener('hashchange', route);
 
-/* ---------------- Özet ---------------- */
+/* ---------------- Ana sayfa ---------------- */
 function renderSummary() {
   const sum = summarize(state.semesters, state.settings);
   const sem = currentSemester();
   const semSum = sum.perSemester.find((p) => p.semester.id === sem?.id);
   const gano = sum.gano.avg;
-  const C = 2 * Math.PI * 52;
-  const offset = gano == null ? C : C * (1 - gano / 4);
-  const risky = (sem?.courses || []).map((c) => ({ c, a: attendance(c, state.settings) })).filter((x) => ['danger', 'over'].includes(x.a.level));
-  const failed = (semSum?.rows || []).filter((r) => r.status === 'failed');
-
   const prof = state.profile || {};
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
-  const upcoming = upcomingEvents().slice(0, 4);
+  const atts = (sem?.courses || []).map((c) => ({ c, a: attendance(c, state.settings) }));
+  const risky = atts.filter((x) => ['danger', 'over'].includes(x.a.level));
+  const semEcts = (sem?.courses || []).reduce((a, c) => a + (Number(c.ects) || 0), 0);
 
+  const info = [prof.department, prof.year ? `${prof.year}. sınıf` : '', sem?.name].filter(Boolean);
   const hero = `<section class="hero reveal">
     <div class="avatar" aria-hidden="true">${esc(initials(prof.name))}</div>
     <div>
       <div class="small">${hello}${prof.name ? ',' : ''}</div>
-      <h1>${esc(prof.name || 'Öğrenci')}</h1>
-      <div class="small">${[prof.number, prof.department, prof.year ? `${prof.year}. sınıf` : ''].filter(Boolean).map(esc).join(' · ') || '<a href="#ayarlar">Profil bilgilerini ekle</a>'}</div>
+      <h1>${esc(prof.name || 'Hoş geldin')}</h1>
+      <div class="chips" style="margin-top:6px">${info.map((x) => `<span class="chip">${esc(x)}</span>`).join('') || '<span class="small">Bölümünü seçerek başla.</span>'}</div>
     </div>
-    ${prof.advisor ? `<div class="advisor small"><span>Danışman</span><b>${esc(prof.advisor)}</b>${prof.advisorEmail ? `<a href="mailto:${esc(prof.advisorEmail)}">${esc(prof.advisorEmail)}</a>` : ''}${prof.advisorRoom ? `<span>Oda: ${esc(prof.advisorRoom)}</span>` : ''}</div>` : ''}
+    <div class="row" style="margin-left:auto">
+      ${prof.advisor ? `<div class="advisor small"><span>Danışman</span><b>${esc(prof.advisor)}</b>${prof.advisorRoom ? `<span>Oda: ${esc(prof.advisorRoom)}</span>` : ''}</div>` : ''}
+      <a class="btn ghost" href="#kurulum" style="text-decoration:none;background:rgba(255,255,255,.6);color:var(--ink)">🏫 Bölüm / dönem değiştir</a>
+    </div>
   </section>`;
 
   if (!allCourses().length) {
     return `${hero}
       <div class="card empty reveal">
         <span class="big">🎓</span>
-        <p>Henüz ders eklemedin. Derslerini ekleyerek GANO'nu, harf notlarını ve devamsızlığını buradan takip edebilirsin.</p>
+        <p><b>Önce bölümünü, sınıfını ve dönemini seç.</b><br>Derslerin KTÜN öğretim planından kredisi ve AKTS'siyle gelsin; sonra vize ve final notlarını gir.</p>
         <div class="row" style="justify-content:center">
-          <a class="btn" href="#dersler" style="text-decoration:none">Ders ekle</a>
+          <a class="btn" href="#kurulum" style="text-decoration:none">🏫 Bölümümü seç</a>
           <button class="ghost" data-action="sample">Örnek verilerle dene</button>
         </div>
       </div>`;
   }
 
-  return `${hero}
-  <div class="grid cols-3">
-    <div class="card gauge reveal" style="--i:0">
-      <svg class="ring" viewBox="0 0 130 130" role="img" aria-label="GANO ${fmt(gano)}">
-        <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0a526"/><stop offset="1" stop-color="#13558f"/></linearGradient></defs>
-        <circle class="track" cx="65" cy="65" r="52"/>
-        <circle class="value" cx="65" cy="65" r="52" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-offset="${offset}"/>
-        <text x="65" y="68" text-anchor="middle" data-count="${gano ?? ''}">—</text>
-        <text class="sub" x="65" y="88" text-anchor="middle">GANO / 4,00</text>
-      </svg>
-      <div>
-        <div class="stat"><div class="num" data-count="${semSum?.yano.avg ?? ''}">—</div><div class="lbl">${esc(sem?.name)} YANO</div></div>
-        <div class="stat" style="margin-top:6px"><div class="num small-num" data-count="${sum.ectsPassed}" data-dec="0">0</div><div class="lbl">Başarılı / şartlı AKTS</div></div>
-      </div>
-    </div>
-    <div class="card reveal" style="--i:1">
-      <div class="row spread"><h2>Yaklaşanlar</h2><a class="small" href="#takvim">Takvim →</a></div>
-      ${(() => { const x = nextExamPeriod(); if (!x) return ''; const d = dayDiff(x.start); return `<div class="exam-banner"><span>🎯 <b>${esc(x.title)}</b><br><span class="small">${rangeText(x)}</span></span><span class="ev-count">${d <= 0 ? '<b>Şu an</b>' : `<b data-count="${d}" data-dec="0">0</b><small>gün</small>`}</span></div>`; })()}
-      ${upcoming.length ? `<ul class="upcoming">${upcoming.map((e, i) => eventRow(e, i)).join('')}</ul>` : '<p class="muted small">Yaklaşan sınav ya da ödev yok. <a href="#takvim">Ekle</a></p>'}
-    </div>
+  const kpis = `<div class="kpis">
+    <div class="kpi" style="--i:0;--pb:var(--lav);--pi:var(--lav-ink)"><span class="ico">🎓</span><div class="lbl">GANO</div><div class="num" data-count="${gano ?? ''}">—</div><div class="hint">4,00 üzerinden</div></div>
+    <div class="kpi" style="--i:1;--pb:var(--sky);--pi:var(--sky-ink)"><span class="ico">📊</span><div class="lbl">Dönem ortalaması</div><div class="num" data-count="${semSum?.yano.avg ?? ''}">—</div><div class="hint">${esc(sem?.name)} YANO</div></div>
+    <div class="kpi" style="--i:2;--pb:var(--mint);--pi:var(--mint-ink)"><span class="ico">📚</span><div class="lbl">Bu dönem</div><div class="num"><span data-count="${sem?.courses.length || 0}" data-dec="0">0</span> <small style="font-size:1rem">ders</small></div><div class="hint">${fmt(semEcts, 0)} AKTS · başarılı toplam ${fmt(sum.ectsPassed, 0)} AKTS</div></div>
+    <div class="kpi" style="--i:3;--pb:var(${risky.length ? '--rose' : '--peach'});--pi:var(${risky.length ? '--rose-ink' : '--peach-ink'})"><span class="ico">📅</span><div class="lbl">Devamsızlık</div><div class="num" data-count="${risky.length}" data-dec="0">0</div><div class="hint">${risky.length ? 'derste sınıra yakınsın' : 'riskli ders yok'}</div></div>
+  </div>`;
+
+  const rows = (semSum?.rows || []).map(({ course: c, result: r, status: st }, i) => {
+    const a = attaFor(atts, c);
+    const pct = a.limit ? Math.min(100, (a.used / a.limit) * 100) : 0;
+    const mid = midtermAverage(c);
+    let gradeCell;
+    if (r) gradeCell = `<span class="letter st-${st}">${esc(r.letter)}</span> <span class="small muted">${r.score != null ? fmt(r.score) : ''}</span>`;
+    else if (mid != null) {
+      const g = passNeed(mid);
+      gradeCell = g > 100 ? '<span class="small" style="color:var(--over)">Finalle geçmek zor</span>' : `<span class="small">Finalden <b>${g}</b>+</span>`;
+    } else gradeCell = '<span class="small muted">Not yok</span>';
+    return `<tr style="--i:${i};${pastelVars(c)}">
+      <td><div class="cname"><span class="dot"></span><span><b>${esc(c.name)}</b><small>${esc(c.code)} · ${esc(c.ects)} AKTS</small></span></div></td>
+      <td>${mid != null ? fmt(mid) : '—'}</td>
+      <td>${gradeCell}</td>
+      <td><div class="mini ${a.level}"><i data-width="${pct}%"></i></div><div class="mini-t">${a.total ? `${a.used} / ${a.limit} saat` : 'saat yok'}</div></td>
+    </tr>`;
+  }).join('');
+
+  return `${hero}${kpis}
+  <div class="home-grid">
     <div class="card reveal" style="--i:2">
-      <h2>Bu dönem dikkat</h2>
-      ${!risky.length && !failed.length ? '<p class="muted">Her şey yolunda görünüyor. ✅</p>' : ''}
-      ${risky.map(({ c, a }) => `<p class="small">📅 <b>${esc(c.name)}</b>: ${a.level === 'over' ? 'devamsızlık sınırı aşıldı' : `${a.left} saat hakkın kaldı`}</p>`).join('')}
-      ${failed.map((r) => `<p class="small">📝 <b>${esc(r.course.name)}</b>: ${esc(r.result.letter)} ${r.result.reason ? `(${esc(r.result.reason)})` : ''}</p>`).join('')}
+      <div class="card-h"><h2>Bu dönemki derslerim</h2><a class="small" href="#notlar">Not gir →</a></div>
+      <div class="table-wrap"><table class="ctable">
+        <thead><tr><th>Ders</th><th>Vize ort.</th><th>Not</th><th>Devamsızlık</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="card reveal" style="--i:3">${todayCard()}</div>
+      <div class="card reveal" style="--i:4">
+        <div class="card-h"><h2>Yaklaşanlar</h2><a class="small" href="#takvim">Takvim →</a></div>
+        ${(() => { const x = nextExamPeriod(); if (!x) return ''; const d = dayDiff(x.start); return `<div class="exam-banner"><span>🎯 <b>${esc(x.title)}</b><br><span class="small">${rangeText(x)}</span></span><span class="ev-count">${d <= 0 ? '<b>Şu an</b>' : `<b data-count="${d}" data-dec="0">0</b><small>gün</small>`}</span></div>`; })()}
+        ${(() => { const up = upcomingEvents().slice(0, 3); return up.length ? `<ul class="upcoming">${up.map((e, i) => eventRow(e, i)).join('')}</ul>` : '<p class="muted small" style="margin:0">Yaklaşan sınav ya da ödev yok. <a href="#takvim">Ekle</a></p>'; })()}
+      </div>
     </div>
   </div>
   <div class="grid cols-2" style="margin-top:14px">
-    <div class="card reveal" style="--i:3">
-      <h2>Ortalama gidişatı</h2>
-      ${trendChart(sum)}
-    </div>
-    <div class="card reveal" style="--i:4">
-      <h2>Harf notu dağılımı</h2>
-      ${letterChart(sum)}
-    </div>
+    <div class="card reveal" style="--i:5"><h2>Ortalama gidişatı</h2>${trendChart(sum)}</div>
+    <div class="card reveal" style="--i:6"><h2>Harf notu dağılımı</h2>${letterChart(sum)}</div>
   </div>`;
+}
+
+const attaFor = (atts, c) => (atts.find((x) => x.c.id === c.id) || { a: attendance(c, state.settings) }).a;
+
+/** Geçmek için (koşulsuz geçen en düşük harf) finalden gereken puan. */
+function passLetters() {
+  const scale = getScale(state.settings.scale);
+  const passing = scale.table.filter((t) => t[2] > 0 && !scale.failing.includes(t[1])).map((t) => t[1]);
+  const goal = [...passing].reverse().find((l) => !scale.conditional.includes(l));
+  const cond = [...passing].reverse().find((l) => scale.conditional.includes(l)) || null;
+  return { goal, cond, scale };
+}
+function passNeed(mid) {
+  const { goal } = passLetters();
+  return requiredFinal(mid, state.settings).find((x) => x.letter === goal).need;
+}
+
+const toMin = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
+const todayIndex = () => (new Date().getDay() + 6) % 7; // Pazartesi = 0
+
+/** Ana sayfadaki "Bugünkü derslerim" zaman çizelgesi. */
+function todayCard() {
+  const sem = currentSemester();
+  let di = todayIndex();
+  let title = 'Bugünkü derslerim';
+  if (di > 4) { di = 0; title = 'Pazartesi dersleri'; }
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const isToday = di === todayIndex();
+  const list = [];
+  (sem?.courses || []).forEach((c) => (c.slots || []).forEach((s) => { if (Number(s.day) === di) list.push({ c, s }); }));
+  list.sort((a, b) => toMin(a.s.start) - toMin(b.s.start));
+  const items = list.map(({ c, s }, i) => {
+    const st = isToday && nowMin >= toMin(s.end) ? 'past' : isToday && nowMin >= toMin(s.start) ? 'now' : '';
+    return `<li class="${st}" style="--i:${i};${pastelVars(c)}"><span class="t">${esc(s.start)}<small>${esc(s.end)}</small></span><span><b>${esc(c.name)}</b><br><span class="small">${st === 'now' ? '● Şu an derste' : esc(s.room || c.room || c.code || '')}</span></span></li>`;
+  }).join('');
+  return `<div class="card-h"><h2>${title}</h2><a class="small" href="#program">Program →</a></div>
+    ${list.length ? `<ul class="today-list">${items}</ul>` : `<p class="muted small" style="margin:0">${(sem?.courses || []).some((c) => c.slots?.length) ? 'Bu gün dersin yok. 🎉' : 'Ders saatlerini <a href="#program">Ders programı</a> bölmesinden ekleyebilirsin.'}</p>`}`;
 }
 
 function initials(name) {
@@ -324,7 +387,7 @@ function renderCalendar() {
   const next = all.filter((e) => dayDiff(e.date) >= 0);
   const past = all.filter((e) => dayDiff(e.date) < 0).reverse();
   const list = (arr) => `<ul class="upcoming">${arr.map((e, i) => eventRow(e, i).replace('</li>', `<span class="ev-tools"><button class="icon" data-action="toggle-event" data-id="${e.id}" title="Tamamlandı">${e.done ? '↩️' : '✓'}</button><button class="icon" data-action="edit-event" data-id="${e.id}" title="Düzenle">✏️</button><button class="icon" data-action="delete-event" data-id="${e.id}" title="Sil">🗑️</button></span></li>`)).join('')}</ul>`;
-  return `<div class="row spread"><h1>Takvim</h1><button data-action="add-event">+ Sınav / ödev ekle</button></div>
+  return `${pageHead('Planlama', 'Takvim', `KTÜN ${ACADEMIC_YEAR} akademik takvimi ve kendi sınav / ödev tarihlerin`, '<button data-action="add-event">+ Sınav / ödev ekle</button>')}
     <div class="grid cols-2">
       <div class="card reveal">
         <div class="row spread cal-head">
@@ -439,7 +502,7 @@ function renderTranscript() {
           <td>${r.result?.coef != null ? fmt(r.result.coef * Number(r.course.ects)) : '—'}</td></tr>`).join('')}</tbody>
       </table></div>
     </section>`).join('');
-  return `<div class="row spread no-print"><h1>Transkript</h1><button class="ghost" data-action="print">🖨️ Yazdır / PDF</button></div>
+  return `<div class="no-print">${pageHead('Belgeler', 'Transkript', 'Tüm dönemlerin notları, YANO ve GANO', '<button class="ghost" data-action="print">🖨️ Yazdır / PDF</button>')}</div>
     <div class="card tr-head reveal">
       <div><b>${esc(prof.name || 'Öğrenci')}</b> ${prof.number ? `· ${esc(prof.number)}` : ''}<br><span class="small muted">${esc(prof.department || '')} · Konya Teknik Üniversitesi</span></div>
       <div class="tr-gano"><span class="small muted">GANO</span><b data-count="${sum.gano.avg ?? ''}">—</b><span class="small muted">${sum.gano.ects} AKTS</span></div>
@@ -478,8 +541,8 @@ function renderCourses() {
       </div>
     </article>`;
   }).join('');
-  return `<div class="row spread"><h1>Derslerim · ${esc(sem.name)}</h1><button data-action="add-course">+ Ders ekle</button></div>
-    ${sem.courses.length ? `<div class="grid cols-2">${cards}</div>` : `<div class="card empty reveal"><span class="big">📚</span><p>Bu döneme henüz ders eklenmedi.</p></div>`}`;
+  return `${pageHead(esc(sem.name), 'Ders bilgileri', 'Kod, kredi, AKTS, öğretim üyesi ve derslik', '<button class="accent" data-action="import-plan">🏫 KTÜN planından ekle</button><button class="ghost" data-action="add-course">+ Elle ekle</button>')}
+    ${sem.courses.length ? `<div class="grid cols-2">${cards}</div>` : `<div class="card empty reveal"><span class="big">📚</span><p>Bu döneme henüz ders eklenmedi.</p><p class="small muted">Bölümünü ve sınıfını seç, dersler KTÜN öğretim planından kodu, kredisi, AKTS'si ve hocasıyla gelsin.</p><button class="accent" data-action="import-plan">🏫 KTÜN planından ekle</button></div>`}`;
 }
 
 function courseStatus(c) {
@@ -577,52 +640,324 @@ function openCourseDialog(course) {
   dialog.showModal();
 }
 
-/* ---------------- Notlar ---------------- */
+
+/* ---------------- KTÜN öğretim planından ders ekleme ---------------- */
+let catalog = null;
+async function loadCatalog() {
+  if (catalog) return catalog;
+  const res = await fetch('data/ktun-dersler.json');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  catalog = await res.json();
+  return catalog;
+}
+
+const yariyil = (sinif, donem) => (Number(sinif) - 1) * 2 + (donem === 'bahar' ? 2 : 1);
+
+async function openPlanDialog() {
+  const sem = currentSemester();
+  dialog.innerHTML = '<form method="dialog" id="planForm"><p class="muted">Öğretim planları yükleniyor…</p></form>';
+  dialog.showModal();
+  let cat;
+  try { cat = await loadCatalog(); } catch (err) {
+    dialog.innerHTML = `<form method="dialog"><p>Öğretim planları yüklenemedi (${esc(err.message)}). İnternet bağlantını kontrol et.</p><div class="actions"><button>Kapat</button></div></form>`;
+    return;
+  }
+  const prof = state.profile || {};
+  const progId = prof.programId && cat.programs.some((p) => p.id === prof.programId) ? prof.programId : cat.programs[0].id;
+  const donem = /bahar/i.test(sem.name) ? 'bahar' : 'guz';
+  const sinif = Math.min(Math.max(Number(prof.year) || 1, 1), 4);
+  const faculties = [...new Set(cat.programs.map((p) => p.faculty))];
+  const progLabel = (p) => `${p.program}${p.variant ? ` (${p.variant})` : ''}`;
+  dialog.innerHTML = `<form method="dialog" id="planForm" class="plan-form">
+    <h2>KTÜN öğretim planından ders ekle</h2>
+    <div class="form-grid">
+      <label class="field wide">Bölüm / program
+        <select name="program">${faculties.map((f) => `<optgroup label="${esc(f)}">${cat.programs.filter((p) => p.faculty === f).map((p) => `<option value="${p.id}" ${p.id === progId ? 'selected' : ''}>${esc(progLabel(p))}</option>`).join('')}</optgroup>`).join('')}</select>
+      </label>
+      <label class="field">Sınıf<select name="sinif">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === sinif ? 'selected' : ''}>${n}. sınıf</option>`).join('')}</select></label>
+      <label class="field">Dönem<select name="donem"><option value="guz" ${donem === 'guz' ? 'selected' : ''}>Güz</option><option value="bahar" ${donem === 'bahar' ? 'selected' : ''}>Bahar</option></select></label>
+      <label class="field wide">Başka dönemden ders ara (alttan / üstten)<input name="q" placeholder="Ders adı ya da kodu yaz"></label>
+    </div>
+    <div id="planInfo" class="small muted"></div>
+    <div id="planList" class="plan-list"></div>
+    <div class="actions"><span id="planCount" class="small muted" style="margin-right:auto"></span><button type="button" class="ghost" data-close>Vazgeç</button><button type="submit">Seçilenleri ekle</button></div>
+  </form>`;
+  const form = $('#planForm', dialog);
+  const picked = new Map(); // ders kodu -> ders
+  const current = () => cat.programs.find((p) => p.id === form.program.value);
+  const already = new Set(sem.courses.map((c) => (c.code || '').toUpperCase()));
+  const row = (c, i) => {
+    const on = picked.has(c.c);
+    const have = already.has(c.c.toUpperCase());
+    return `<label class="plan-row reveal ${have ? 'have' : ''}" style="--i:${i}">
+      <input type="checkbox" data-code="${esc(c.c)}" ${on ? 'checked' : ''} ${have ? 'disabled' : ''}>
+      <span class="pr-main"><b>${esc(c.n)}</b><span class="small muted">${esc(c.c)} · ${c.s}. yarıyıl · ${c.t ?? 0}+${c.u ?? 0} · ${c.k != null ? `${fmt(c.k, c.k % 1 ? 1 : 0)} kredi · ` : ''}${c.a} AKTS${c.h ? ` · ${esc(c.h.join(', '))}` : ''}</span></span>
+      ${have ? '<span class="chip">Ekli</span>' : c.e ? '<span class="chip">Seçmeli</span>' : ''}
+    </label>`;
+  };
+  const draw = (resetPicks) => {
+    const p = current();
+    const ys = yariyil(form.sinif.value, form.donem.value);
+    const q = form.q.value.trim().toLocaleLowerCase('tr-TR');
+    let list;
+    if (q) list = p.courses.filter((c) => c.n.toLocaleLowerCase('tr-TR').includes(q) || c.c.toLocaleLowerCase('tr-TR').includes(q)).slice(0, 40);
+    else list = p.courses.filter((c) => c.s === ys);
+    if (resetPicks) {
+      picked.clear();
+      if (!q) list.filter((c) => !c.e && !already.has(c.c.toUpperCase())).forEach((c) => picked.set(c.c, c));
+    }
+    const req = list.filter((c) => !c.e); const el = list.filter((c) => c.e);
+    $('#planInfo', form).innerHTML = `${esc(p.faculty)} · ${esc(p.year || '')} öğretim planı · <a href="${esc(p.source)}" target="_blank" rel="noopener">kaynak ↗</a>${q ? '' : ` · ${ys}. yarıyıl`}`;
+    $('#planList', form).innerHTML = list.length
+      ? `${req.length ? `<h3 class="small">${q ? 'Sonuçlar' : 'Zorunlu dersler'}</h3>${req.map(row).join('')}` : ''}${el.length ? `<h3 class="small">Seçmeli dersler <span class="muted">(aldıklarını işaretle)</span></h3>${el.map((c, i) => row(c, i + req.length)).join('')}` : ''}`
+      : '<p class="muted small">Bu yarıyıl için planda ders bulunamadı. Arama kutusunu deneyebilirsin.</p>';
+    updateCount();
+  };
+  const updateCount = () => {
+    const sum = [...picked.values()].reduce((a, c) => a + (Number(c.a) || 0), 0);
+    $('#planCount', form).textContent = `${picked.size} ders · ${sum} AKTS`;
+  };
+  form.addEventListener('change', (e) => {
+    if (e.target.dataset.code) {
+      const c = current().courses.find((x) => x.c === e.target.dataset.code);
+      if (e.target.checked) picked.set(c.c, c); else picked.delete(c.c);
+      updateCount();
+    } else if (e.target.name !== 'q') draw(true);
+  });
+  form.addEventListener('input', (e) => { if (e.target.name === 'q') draw(false); });
+  form.addEventListener('click', (e) => { if (e.target.matches('[data-close]')) dialog.close(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const p = current();
+    const added = [...picked.values()].filter((c) => !already.has(c.c.toUpperCase()));
+    added.forEach((c) => sem.courses.push(fromCatalog(c, p)));
+    state.profile = { ...state.profile, programId: p.id, department: state.profile?.department || p.program, year: state.profile?.year || form.sinif.value };
+    dialog.close();
+    persist(added.length ? `${added.length} ders eklendi 🎉` : 'Yeni ders seçilmedi');
+    route();
+  });
+  draw(true);
+}
+
+/* ---------------- Bölüm → sınıf → dönem seçimi ---------------- */
+const wiz = { step: 1, key: null, programId: null, sinif: null };
+
+function fromCatalog(c, p) {
+  return {
+    id: uid(), code: c.c, name: c.n, instructor: (c.h || []).join(', '), email: '', room: '',
+    theory: c.t || 0, practice: c.u || 0, credit: c.k ?? null, ects: c.a || 0,
+    kind: !c.t && c.u ? 'practice' : 'theory', elective: !!c.e, color: '', notes: '', slots: [],
+    absences: [], midterm: null, midterm2: null, final: null, makeup: null, letter: '', source: p.id,
+  };
+}
+
+function renderSetup() {
+  const head = pageHead('Başlangıç', 'Bölümünü seç', 'Bölüm, sınıf ve dönemini seç; derslerin KTÜN öğretim planından kredisi ve AKTS\'siyle gelsin.');
+  if (!catalog) {
+    loadCatalog().then(() => { if (location.hash.slice(1) === 'kurulum' || !location.hash) route(); })
+      .catch((err) => { view.innerHTML = `${head}<div class="card"><p>Bölüm listesi yüklenemedi (${esc(err.message)}). İnternet bağlantını kontrol et.</p></div>`; });
+    return `${head}<div class="card"><p class="muted">KTÜN bölümleri yükleniyor…</p></div>`;
+  }
+  const groups = departmentCards(catalog);
+  const cards = groups.flatMap((g) => g.cards);
+  const card = cards.find((c) => c.key === wiz.key);
+  if (!card && wiz.step > 1) wiz.step = 1;
+  const prog = catalog.programs.find((p) => p.id === wiz.programId) || null;
+  const names = ['Bölüm', 'Sınıf', 'Dönem', 'Dersler ve notlar'];
+  const steps = `<ol class="steps reveal">${names.map((n, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'on' : ''}" ${i + 1 < wiz.step ? `data-action="wiz-go" data-step="${i + 1}"` : ''}>${n}</li>`).join('')}</ol>`;
+  const chosen = card ? `<div class="notice info reveal">${card.icon} <b>${esc(card.name)}</b>${prog?.variant ? ` · ${esc(prog.variant)}` : ''}${wiz.sinif && wiz.step > 2 ? ` · ${wiz.sinif}. sınıf` : ''} · <a href="#kurulum" data-action="wiz-go" data-step="1">değiştir</a></div>` : '';
+
+  if (wiz.step === 1) {
+    const body = groups.map((g) => `<section class="fac" data-fac>
+      <h2 class="fac-h"><span>${g.icon}</span>${esc(g.short)}</h2>
+      <div class="dept-grid">${g.cards.map((c, i) => {
+        const count = c.programs.reduce((a, p) => Math.max(a, p.courses.length), 0);
+        const sub = c.missing ? 'Plan sitede yok · dersleri elle eklersin' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders · ${classCount(c.programs[0])} sınıf`;
+        return `<button class="dept ${c.key === wiz.key ? 'sel' : ''} ${c.missing ? 'missing' : ''}" style="--i:${i};--pb:${c.pastel.bg};--pi:${c.pastel.ink}" data-action="wiz-dept" data-key="${esc(c.key)}" data-name="${esc(c.name.toLocaleLowerCase('tr-TR'))}">
+          <span class="emo" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${sub}</small>${c.missing ? '<span class="tag">Elle</span>' : ''}</button>`;
+      }).join('')}</div>
+      ${card && card.faculty === g.faculty && card.programs.length > 1 ? `<div class="variant-box" style="margin-top:12px"><b>${card.icon} ${esc(card.name)}</b> · Hangi öğretim planına tabisin?
+        <div class="row" style="margin-top:10px">${card.programs.map((p) => `<button data-action="wiz-prog" data-id="${p.id}">${esc(p.variant || p.program)}</button>`).join('')}</div></div>` : ''}
+    </section>`).join('');
+    return `${head}${steps}<input class="setup-search reveal" id="deptSearch" type="search" placeholder="🔎 Bölüm ara (ör. bilgisayar, inşaat, makine)" aria-label="Bölüm ara">${body}
+      <p class="small muted">Kaynak: KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" dosyaları (${esc(catalog.read || '')}).</p>`;
+  }
+
+  if (wiz.step === 2) {
+    const n = prog ? classCount(prog) : (/Meslek/i.test(card.faculty) ? 2 : 4);
+    const choices = Array.from({ length: n }, (_, k) => {
+      const i = k + 1;
+      const cnt = prog ? prog.courses.filter((c) => c.s === 2 * i - 1 || c.s === 2 * i).length : 0;
+      const p = PASTELS[k % PASTELS.length];
+      return `<button class="choice" style="--i:${k};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-class" data-n="${i}"><span class="n">${i}.</span><b>sınıf</b><small>${2 * i - 1}. ve ${2 * i}. yarıyıl${prog ? ` · ${cnt} ders` : ''}</small></button>`;
+    }).join('');
+    return `${head}${steps}${chosen}<h2 class="fac-h">Kaçıncı sınıftasın?</h2><div class="big-choices">${choices}</div>`;
+  }
+
+  // 3. adım: dönem
+  const term = (donem, i) => {
+    const ys = yariyil(wiz.sinif, donem);
+    const list = prog ? prog.courses.filter((c) => c.s === ys) : [];
+    const req = list.filter((c) => !c.e);
+    const ects = req.reduce((a, c) => a + (Number(c.a) || 0), 0);
+    const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === (donem === 'bahar' ? 'Bahar' : 'Güz'));
+    const look = donem === 'bahar' ? { e: '🌸', bg: 'var(--rose)', ink: 'var(--rose-ink)', n: 'Bahar dönemi' } : { e: '🍂', bg: 'var(--peach)', ink: 'var(--peach-ink)', n: 'Güz dönemi' };
+    return `<button class="choice" style="--i:${i};--pb:${look.bg};--pi:${look.ink}" data-action="wiz-term" data-donem="${donem}">
+      <span class="emo">${look.e}</span><b>${look.n}</b><small>${ys}. yarıyıl${t ? ` · ${rangeText(t)}` : ''}</small>
+      <small>${prog ? `${req.length} zorunlu ders · ${fmt(ects, 0)} AKTS${list.length > req.length ? ` · ${list.length - req.length} seçmeli` : ''}` : 'Dersleri sonra elle ekleyeceksin'}</small></button>`;
+  };
+  return `${head}${steps}${chosen}<h2 class="fac-h">Hangi dönem?</h2><div class="big-choices">${term('guz', 0)}${term('bahar', 1)}</div>`;
+}
+
+function applySetup(donem) {
+  const prog = catalog.programs.find((p) => p.id === wiz.programId) || null;
+  const card = departmentCards(catalog).flatMap((g) => g.cards).find((c) => c.key === wiz.key);
+  const sinif = Number(wiz.sinif);
+  const ys = yariyil(sinif, donem);
+  const termName = donem === 'bahar' ? 'Bahar' : 'Güz';
+  const name = `${ACADEMIC_YEAR} ${termName} · ${sinif}. sınıf`;
+  let sem = state.semesters.find((x) => x.name === name);
+  if (!sem) {
+    const blank = state.semesters.length === 1 && !state.semesters[0].courses.length ? state.semesters[0] : null;
+    sem = blank || { id: uid(), courses: [] };
+    sem.name = name;
+    if (!blank) state.semesters.push(sem);
+  }
+  const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === termName);
+  sem.startDate = t?.start || sem.startDate || '';
+  sem.programId = prog?.id || '';
+  sem.yariyil = ys;
+  let added = 0;
+  if (prog) {
+    const have = new Set(sem.courses.map((c) => (c.code || '').toUpperCase()));
+    prog.courses.filter((c) => c.s === ys && !c.e && !have.has(c.c.toUpperCase())).forEach((c) => { sem.courses.push(fromCatalog(c, prog)); added += 1; });
+  }
+  state.activeSemester = sem.id;
+  state.profile = { ...state.profile, programId: prog?.id || '', department: card?.name || '', faculty: card?.faculty || '', year: String(sinif) };
+  persist(prog ? `${added} ders eklendi · şimdi notlarını gir ✍️` : 'Dönem hazır · derslerini elle ekle');
+  wiz.step = 1;
+  location.hash = prog ? '#notlar' : '#dersler';
+}
+
+/* ---------------- Notlarım ---------------- */
+function rangesStrip() {
+  const scale = getScale(state.settings.scale);
+  return `<div class="ranges">${letterRanges(state.settings.scale).map((r, i) => {
+    const cls = scale.failing.includes(r.letter) ? 'f' : scale.conditional.includes(r.letter) ? 'c' : 'p';
+    return `<div class="rg ${cls}" style="--i:${i}" title="${r.letter}: ${r.min}–${r.max} puan, katsayı ${fmt(r.coef)}"><b>${r.letter}</b><small>${r.min}–${r.max}</small></div>`;
+  }).join('')}</div>`;
+}
+
 function renderGrades() {
   const sum = summarize(state.semesters, state.settings);
   const sem = currentSemester();
   const p = sum.perSemester.find((x) => x.semester.id === sem.id);
-  const letters = lettersOf(state.settings.scale);
+  const { scale } = passLetters();
+  if (sem.programId && !catalog) loadCatalog().then(() => { if (location.hash === '#notlar') route(); }).catch(() => {});
+  const prog = sem.programId && catalog ? catalog.programs.find((x) => x.id === sem.programId) : null;
+  const have = new Set(sem.courses.map((c) => (c.code || '').toUpperCase()));
+  const electives = prog && sem.yariyil ? prog.courses.filter((c) => c.s === sem.yariyil && c.e && !have.has(c.c.toUpperCase())) : [];
   const w = state.settings.midtermWeight;
-  const rows = p.rows.map(({ course: c, result: r, status: st }, i) => `
-    <tr class="reveal" style="--i:${i}" data-id="${c.id}">
-      <td><b>${esc(c.code)}</b><br><span class="small muted">${esc(c.name)}</span></td>
-      <td>${esc(c.ects)}</td>
-      <td><input inputmode="decimal" data-field="midterm" value="${esc(c.midterm ?? '')}" aria-label="Yarıyıl içi"></td>
-      <td><input inputmode="decimal" data-field="final" value="${esc(c.final ?? '')}" aria-label="Final"></td>
-      <td><input inputmode="decimal" data-field="makeup" value="${esc(c.makeup ?? '')}" aria-label="Bütünleme"></td>
-      <td><select data-field="letter" aria-label="Harf notunu elle seç"><option value="">Otomatik</option>${letters.map((l) => `<option ${c.letter === l ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-      <td>${r?.score != null ? fmt(r.score) : '—'}</td>
-      <td><span class="letter st-${st}" title="${esc(r?.reason || '')}">${esc(r?.letter || '—')}</span></td>
-      <td class="small">${esc(STATUS_TEXT[st])}${r?.reason ? `<br><span class="muted">${esc(r.reason)}</span>` : ''}</td>
-    </tr>`).join('');
-  return `<h1>Notlar · ${esc(sem.name)}</h1>
-    <div class="card reveal">
-      <p class="small muted">Başarı notu = yarıyıl içi × %${w} + final (ya da bütünleme) × %${100 - w}. Final/bütünlemeden ${state.settings.finalMin} altı FF sayılır. Tablo: ${esc(getScale(state.settings.scale).label)}.</p>
-      ${p.rows.length ? `<div class="table-wrap"><table>
-        <thead><tr><th>Ders</th><th>AKTS</th><th>Y.içi</th><th>Final</th><th>Büt</th><th>Harf (elle)</th><th>Puan</th><th>Not</th><th>Durum</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table></div>` : '<p class="empty">Önce <a href="#dersler">Derslerim</a> sayfasından ders ekle.</p>'}
-      <div class="row" style="margin-top:14px;gap:24px">
-        <div class="stat"><div class="num" data-count="${p.yano.avg ?? ''}">—</div><div class="lbl">YANO</div></div>
-        <div class="stat"><div class="num" data-count="${sum.gano.avg ?? ''}">—</div><div class="lbl">GANO</div></div>
-      </div>
-    </div>`;
+  const cond = scale.conditionalYano ? `${scale.conditional.join(' ve ')} şartlı geçer: dönem ortalaman (YANO) ${fmt(scale.conditionalYano)} ve üzeriyse başarılı sayılır.` : `DC şartlı geçer (mezuniyette en çok ${scale.maxConditionalForGraduation} ders).`;
+  const sub = [state.profile?.department, prog?.variant].filter(Boolean).map(esc).join(' · ');
+  return `${pageHead(esc(sem.name), 'Notlarım', sub || 'Vize ve final notlarını gir', '<a class="btn ghost" href="#kurulum" style="text-decoration:none">🏫 Dönem / bölüm değiştir</a>')}
+    <div class="card reveal" style="margin-bottom:14px">
+      <div class="card-h"><h2>Harf notu aralıkları</h2><span class="small muted">${esc(scale.label)}</span></div>
+      ${rangesStrip()}
+      <p class="small muted" style="margin:10px 0 0">Yarıyıl içi = vizelerin ortalaması. Başarı puanı = yarıyıl içi × %${w} + final × %${100 - w}. Finalden (ya da bütünlemeden) ${state.settings.finalMin} altı FF. ${cond}</p>
+    </div>
+    <div class="kpis">
+      <div class="kpi" style="--i:0;--pb:var(--sky);--pi:var(--sky-ink)"><div class="lbl">Dönem ortalaması (YANO)</div><div class="num" id="kYano">${fmt(p.yano.avg)}</div></div>
+      <div class="kpi" style="--i:1;--pb:var(--lav);--pi:var(--lav-ink)"><div class="lbl">Genel ortalama (GANO)</div><div class="num" id="kGano">${fmt(sum.gano.avg)}</div></div>
+      <div class="kpi" style="--i:2;--pb:var(--mint);--pi:var(--mint-ink)"><div class="lbl">Notu tamamlanan</div><div class="num" id="kDone">${p.rows.filter((r) => r.result).length} / ${p.rows.length}</div></div>
+    </div>
+    ${p.rows.length ? `<div class="gcards">${p.rows.map((r, i) => gradeCard(r.course, i)).join('')}</div>`
+    : `<div class="card empty reveal"><span class="big">📝</span><p>Bu dönemde ders yok.</p><a class="btn" href="#kurulum" style="text-decoration:none">🏫 Bölüm ve dönem seç</a></div>`}
+    ${electives.length ? `<div class="card reveal" style="margin-top:14px"><div class="card-h"><h2>Bu dönemin seçmeli dersleri</h2><span class="small muted">Aldıklarına dokun, eklensin</span></div>
+      <div class="elect">${electives.map((c) => `<button data-action="add-elective" data-code="${esc(c.c)}">+ ${esc(c.n)} <span class="muted">· ${c.a} AKTS</span></button>`).join('')}</div></div>` : ''}`;
 }
+
+function gradeCard(c, i = 0) {
+  const letters = lettersOf(state.settings.scale);
+  const inp = (f, label, opt) => `<label class="${opt ? 'opt' : ''}">${label}<input inputmode="decimal" data-field="${f}" value="${esc(c[f] ?? '')}" placeholder="—" aria-label="${esc(c.name)} ${label}"></label>`;
+  const a = attendance(c, state.settings);
+  const meta = [`${c.theory || 0}+${c.practice || 0} saat`, c.credit != null ? `${fmt(c.credit, c.credit % 1 ? 1 : 0)} kredi` : '', `${esc(c.ects)} AKTS`, esc(c.instructor)].filter(Boolean).join(' · ');
+  return `<article class="card gcard reveal" style="--i:${i};${pastelVars(c)}" data-id="${c.id}">
+    <div class="gh"><div><span class="code">${esc(c.code || 'DERS')}</span><h3>${esc(c.name)}</h3><div class="meta">${meta}</div></div>${c.elective ? '<span class="chip">Seçmeli</span>' : ''}</div>
+    <div class="ginputs">${inp('midterm', 'Vize 1')}${inp('midterm2', 'Vize 2')}${inp('final', 'Final')}${inp('makeup', 'Büt', true)}</div>
+    <div class="ginfo">${gradeInfo(c)}</div>
+    <div class="gfoot"><span>📅 ${a.total ? `${a.used} / ${a.limit} saat devamsızlık` : 'Devamsızlık: saat yok'}</span>
+      <label>Harf (elle) <select data-field="letter"><option value="">Otomatik</option>${letters.map((l) => `<option ${c.letter === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+  </article>`;
+}
+
+function gradeInfo(c) {
+  const s = state.settings;
+  const r = courseResult(c, s);
+  const mid = midtermAverage(c);
+  const { goal, cond, scale } = passLetters();
+  if (r) {
+    const st = courseStatus(c);
+    let extra = '';
+    if (st === 'failed' && !isNum(c.makeup) && mid != null && !c.letter && !c.attendanceFail) {
+      const need = passNeed(mid);
+      extra = `<p class="need-line" style="margin:10px 0 0">${need > 100 ? 'Bütünlemede 100 alsan da ' + goal + ' için yetmiyor.' : `Bütünlemede geçmek için (${goal}) en az <b>${need}</b> almalısın.`}</p>`;
+    }
+    return `<div class="res"><span class="letter st-${st}">${esc(r.letter)}</span><div><div class="score">${r.score != null ? fmt(r.score) : '—'}</div><div class="small muted">${esc(STATUS_TEXT[st])}${r.reason ? ` · ${esc(r.reason)}` : ''}${mid != null ? ` · yarıyıl içi ${fmt(mid)}` : ''}</div></div></div>${extra}`;
+  }
+  if (mid == null) return '<p class="small muted" style="margin:0">Vize notunu gir; finalden kaç alman gerektiğini ve hangi notla geçeceğini hemen gösterelim.</p>';
+  const needs = requiredFinal(mid, s);
+  const g = needs.find((x) => x.letter === goal);
+  const cn = cond && needs.find((x) => x.letter === cond);
+  const line = g.need > 100
+    ? `Yarıyıl içi ortalaman <b>${fmt(mid)}</b>. Finalden 100 alsan da ${goal} için yetmiyor.`
+    : `Yarıyıl içi ortalaman <b>${fmt(mid)}</b> · Geçmek için (${goal}) finalden en az <b>${g.need}</b> almalısın.`;
+  const condLine = cn && cn.need <= 100 && cn.need < g.need ? `<p class="small" style="margin:-4px 0 8px">Şartlı geçme (${cond}${scale.conditionalYano ? `, YANO ≥ ${fmt(scale.conditionalYano)}` : ''}): finalden en az <b>${cn.need}</b>.</p>` : '';
+  const chips = needs.map((x, i) => `<span class="nc ${x.need > 100 ? 'no' : ''} ${x.letter === goal ? 'goal' : ''} ${x.letter === cond ? 'cond' : ''}" style="--i:${i}" title="${x.letter} için finalden en az ${x.need}"><small>${x.letter}</small><b>${x.need > 100 ? '✕' : x.need}</b></span>`).join('');
+  return `<p class="need-line">${line}</p>${condLine}<div class="need-chips">${chips}</div><div class="small muted" style="margin-top:6px">Kutucuklar: o harf notu için finalden almanız gereken en düşük puan.</div>`;
+}
+
+function refreshGradeCard(card, c) {
+  $('.ginfo', card).innerHTML = gradeInfo(c);
+  const sum = summarize(state.semesters, state.settings);
+  const p = sum.perSemester.find((x) => x.semester.id === currentSemester().id);
+  if ($('#kYano')) $('#kYano').textContent = fmt(p.yano.avg);
+  if ($('#kGano')) $('#kGano').textContent = fmt(sum.gano.avg);
+  if ($('#kDone')) $('#kDone').textContent = `${p.rows.filter((r) => r.result).length} / ${p.rows.length}`;
+}
+
+view.addEventListener('input', (e) => {
+  const inp = e.target;
+  const card = inp.closest('.gcard');
+  if (!card || inp.tagName !== 'INPUT' || !inp.dataset.field) return;
+  const c = allCourses().find((x) => x.id === card.dataset.id);
+  const v = num(inp.value);
+  if (v != null && (Number.isNaN(v) || v < 0 || v > 100)) { inp.classList.add('bad'); return; }
+  inp.classList.remove('bad');
+  c[inp.dataset.field] = v;
+  save(state);
+  refreshGradeCard(card, c);
+});
 
 view.addEventListener('change', (e) => {
   const field = e.target.dataset.field;
-  if (!field) return;
-  const id = e.target.closest('[data-id]').dataset.id;
-  const c = allCourses().find((x) => x.id === id);
+  const card = e.target.closest('.gcard');
+  if (!field || !card) return;
+  const c = allCourses().find((x) => x.id === card.dataset.id);
   if (field === 'letter') c.letter = e.target.value;
-  else {
-    const v = num(e.target.value);
-    if (v != null && (Number.isNaN(v) || v < 0 || v > 100)) { toast('Puan 0 ile 100 arasında olmalı'); e.target.value = c[field] ?? ''; return; }
-    c[field] = v;
-  }
-  persist();
-  route();
+  else if (e.target.classList.contains('bad')) { toast('Puan 0 ile 100 arasında olmalı'); e.target.value = c[field] ?? ''; e.target.classList.remove('bad'); return; }
+  persist(field === 'letter' ? 'Harf notu kaydedildi' : 'Not kaydedildi');
+  refreshGradeCard(card, c);
+});
+
+view.addEventListener('input', (e) => {
+  if (e.target.id !== 'deptSearch') return;
+  const q = e.target.value.trim().toLocaleLowerCase('tr-TR');
+  view.querySelectorAll('[data-fac]').forEach((sec) => {
+    let any = false;
+    sec.querySelectorAll('.dept').forEach((b) => { const ok = !q || b.dataset.name.includes(q); b.hidden = !ok; any = any || ok; });
+    sec.hidden = !any;
+  });
 });
 
 /* ---------------- Devamsızlık ---------------- */
@@ -666,8 +1001,8 @@ function renderAttendance() {
       ${list.length ? `<ul class="abs-list">${list.map((x) => `<li><span>${x.date ? new Date(x.date).toLocaleDateString('tr-TR') : '—'} · ${esc(x.hours)} saat ${x.note ? `· <span class="muted">${esc(x.note)}</span>` : ''}</span><button class="icon" data-action="delete-absence" data-id="${c.id}" data-abs="${x.id}">Sil</button></li>`).join('')}</ul>` : ''}
     </article>`;
   }).join('');
-  return `<div class="row spread"><h1>Devamsızlık · ${esc(sem.name)}</h1>
-      <span class="row small"><label class="row">Dönem başlangıcı <input type="date" id="semStart" value="${esc(sem.startDate || '')}"></label><button class="ghost" data-action="start-from-calendar" title="KTÜN akademik takviminden">KTÜN takviminden al</button></span></div>
+  return `${pageHead(esc(sem.name), 'Devamsızlık', 'Ders ders kullandığın ve kalan devamsızlık hakkın')}
+      <div class="row small" style="margin-bottom:10px"><label class="row">Dönem başlangıcı <input type="date" id="semStart" value="${esc(sem.startDate || '')}"></label><button class="ghost" data-action="start-from-calendar" title="KTÜN akademik takviminden">KTÜN takviminden al</button></div>
     <p class="small muted">Teorik derslerde %${state.settings.theoryLimit}, uygulamalı derslerde %${state.settings.practiceLimit} devamsızlık sınırı (${state.settings.weeks} hafta). Çizelgede bir haftaya dokunarak o hafta için hızlı kayıt ekleyebilirsin.</p>
     ${sem.courses.length ? `<div class="grid cols-2">${cards}</div>` : `<div class="card empty"><span class="big">📅</span><p>Önce <a href="#dersler">ders ekle</a>.</p></div>`}`;
 }
@@ -700,44 +1035,111 @@ function openAbsenceDialog(course, presetDate) {
   dialog.showModal();
 }
 
-/* ---------------- Haftalık program ---------------- */
+/* ---------------- Haftalık ders programı bölmesi ---------------- */
+const SLOT_H = 52;
 function renderSchedule() {
   const sem = currentSemester();
-  const START = 8;
-  const END = 21;
-  const H = 48;
-  const toMin = (t) => { const [h, m] = (t || '0:0').split(':').map(Number); return h * 60 + m; };
   const lessons = [];
-  sem.courses.forEach((c) => (c.slots || []).forEach((s) => lessons.push({ c, s })));
+  sem.courses.forEach((c) => (c.slots || []).forEach((s, k) => lessons.push({ c, s, k })));
+  const START = Math.min(8, ...lessons.map((l) => Math.floor(toMin(l.s.start) / 60)));
+  const END = Math.max(18, ...lessons.map((l) => Math.ceil(toMin(l.s.end) / 60)));
+  const ti = todayIndex();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
   const cols = DAYS.map((d, di) => {
-    const items = lessons.filter((l) => Number(l.s.day) === di).map((l, i) => {
-      const top = ((toMin(l.s.start) - START * 60) / 60) * H;
-      const h = Math.max(20, ((toMin(l.s.end) - toMin(l.s.start)) / 60) * H);
-      return `<div class="lesson" style="top:${top}px;height:${h}px;--c:${courseColor(l.c)};--i:${i + di}">
-        <b>${esc(l.c.code || l.c.name)}</b>${esc(l.s.start)}–${esc(l.s.end)}<br>${esc(l.c.room || '')}</div>`;
-    }).join('');
+    const items = lessons.filter((l) => Number(l.s.day) === di)
+      .sort((a, b) => toMin(a.s.start) - toMin(b.s.start))
+      .map((l, i) => {
+        const top = ((toMin(l.s.start) - START * 60) / 60) * SLOT_H;
+        const h = Math.max(26, ((toMin(l.s.end) - toMin(l.s.start)) / 60) * SLOT_H - 3);
+        return `<div class="lesson" style="top:${top}px;height:${h}px;${pastelVars(l.c)};--i:${i + di * 2}" data-action="edit-slot" data-id="${l.c.id}" data-k="${l.k}" title="${esc(l.c.name)} · ${esc(l.s.start)}–${esc(l.s.end)}">
+          <b>${esc(l.c.code || l.c.name)}</b><span class="lt">${esc(l.s.start)}–${esc(l.s.end)}</span>${h > 60 ? `<br>${esc(l.c.name)}` : ''}${l.s.room || l.c.room ? `<br>📍 ${esc(l.s.room || l.c.room)}` : ''}</div>`;
+      }).join('');
     const lines = Array.from({ length: END - START }, () => '<div class="slot-line"></div>').join('');
-    return `<div class="col">${lines}${items}</div>`;
+    const nowLine = di === ti && nowMin >= START * 60 && nowMin <= END * 60 ? `<div class="now-line" style="top:${((nowMin - START * 60) / 60) * SLOT_H}px"></div>` : '';
+    return `<div class="col ${di === ti ? 'today' : ''}" data-day="${di}" data-start="${START}" title="Boş bir saate dokunarak ders ekle">${lines}${items}${nowLine}</div>`;
   }).join('');
   const hours = Array.from({ length: END - START }, (_, i) => `<div class="hour">${String(START + i).padStart(2, '0')}:00</div>`).join('');
-  return `<h1>Haftalık ders programı · ${esc(sem.name)}</h1>
-    <div class="card reveal table-wrap">
-      ${lessons.length ? `<div class="schedule">
-        <div></div>${DAYS.map((d) => `<div class="day-h">${d}</div>`).join('')}
+  const weekly = lessons.reduce((a, l) => a + (toMin(l.s.end) - toMin(l.s.start)), 0) / 60;
+  const perDay = DAYS.map((_, di) => lessons.filter((l) => Number(l.s.day) === di).reduce((a, l) => a + (toMin(l.s.end) - toMin(l.s.start)), 0));
+  const busiest = Math.max(...perDay) > 0 ? DAYS[perDay.indexOf(Math.max(...perDay))] : null;
+  const free = DAYS.filter((_, di) => !perDay[di]);
+  const unslotted = sem.courses.filter((c) => !(c.slots || []).length);
+  return `${pageHead(esc(sem.name), 'Haftalık ders programı', 'Boş bir saate dokun ya da derse tıkla; saatleri kendin düzenle', '<button data-action="add-slot">+ Ders saati ekle</button>')}
+    <div class="sched-stats reveal">
+      <span class="chip">⏱️ Haftada yaklaşık ${Math.round(weekly)} saat ders</span>
+      <span class="chip">📚 ${lessons.length} oturum</span>
+      ${busiest ? `<span class="chip">🔥 En yoğun gün: ${busiest}</span>` : ''}
+      ${lessons.length && free.length ? `<span class="chip">🌿 Boş gün: ${free.join(', ')}</span>` : ''}
+    </div>
+    <section class="card reveal sched-wrap" aria-label="Haftalık ders programı">
+      <div class="schedule">
+        <div></div>${DAYS.map((d, di) => `<div class="day-h ${di === ti ? 'today' : ''}">${d}</div>`).join('')}
         <div>${hours}</div>${cols}
-      </div>` : '<p class="empty">Derslerine gün ve saat eklediğinde program burada görünecek. <a href="#dersler">Derslerim</a></p>'}
-    </div>`;
+      </div>
+    </section>
+    ${unslotted.length ? `<div class="card reveal" style="margin-top:14px"><div class="card-h"><h2>Saati girilmemiş dersler</h2><span class="small muted">Dokun, gün ve saatini seç</span></div>
+      <div class="unslotted">${unslotted.map((c) => `<button style="${pastelVars(c)}" data-action="add-slot" data-id="${c.id}">+ ${esc(c.name)}</button>`).join('')}</div></div>` : ''}`;
 }
+
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+function openSlotDialog({ courseId, day = 0, start, k } = {}) {
+  const sem = currentSemester();
+  if (!sem.courses.length) { toast('Önce ders ekle'); return; }
+  const course = sem.courses.find((c) => c.id === courseId) || sem.courses[0];
+  const editing = k != null ? course.slots[k] : null;
+  const st = editing?.start || start || '08:30';
+  const dur = Math.min(4, Math.max(1, (course.theory || 0) + (course.practice || 0) || 2));
+  const en = editing?.end || hhmm(toMin(st) + dur * 60 - 10);
+  dialog.innerHTML = `<form method="dialog" id="slotForm">
+    <h2>${editing ? 'Ders saatini düzenle' : 'Ders saati ekle'}</h2>
+    <div class="form-grid">
+      <label class="field wide">Ders<select name="course" ${editing ? 'disabled' : ''}>${sem.courses.map((c) => `<option value="${c.id}" ${c.id === course.id ? 'selected' : ''}>${esc(c.code ? `${c.code} · ` : '')}${esc(c.name)}</option>`).join('')}</select></label>
+      <label class="field">Gün<select name="day">${DAYS.map((d, i) => `<option value="${i}" ${Number(editing?.day ?? day) === i ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+      <label class="field">Başlangıç<input type="time" name="start" value="${esc(st)}" step="300" required></label>
+      <label class="field">Bitiş<input type="time" name="end" value="${esc(en)}" step="300" required></label>
+      <label class="field">Derslik ${OPT}<input name="room" value="${esc(editing?.room || '')}" placeholder="ör. D-204"></label>
+    </div>
+    <div class="actions">${editing ? '<button type="button" class="danger" data-del style="margin-right:auto">Sil</button>' : ''}<button type="button" class="ghost" data-close>Vazgeç</button><button type="submit">Kaydet</button></div>
+  </form>`;
+  const form = $('#slotForm', dialog);
+  form.addEventListener('click', (e) => {
+    if (e.target.matches('[data-close]')) dialog.close();
+    if (e.target.matches('[data-del]')) { course.slots.splice(k, 1); dialog.close(); persist('Ders saati silindi'); route(); }
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    if (toMin(fd.get('end')) <= toMin(fd.get('start'))) { toast('Bitiş saati başlangıçtan sonra olmalı'); return; }
+    const slot = { day: Number(fd.get('day')), start: fd.get('start'), end: fd.get('end'), room: String(fd.get('room') || '').trim() };
+    const target = editing ? course : sem.courses.find((c) => c.id === fd.get('course'));
+    target.slots = target.slots || [];
+    if (editing) target.slots[k] = slot; else target.slots.push(slot);
+    dialog.close();
+    persist(editing ? 'Ders saati güncellendi' : 'Programa eklendi 🗓️');
+    route();
+  });
+  dialog.showModal();
+}
+
+view.addEventListener('click', (e) => {
+  const col = e.target.classList?.contains('col') || e.target.classList?.contains('slot-line') ? e.target.closest('.schedule .col') : null;
+  if (!col) return;
+  const y = e.clientY - col.getBoundingClientRect().top;
+  const h = Number(col.dataset.start) + Math.floor(y / SLOT_H);
+  openSlotDialog({ day: Number(col.dataset.day), start: `${String(h).padStart(2, '0')}:30` });
+});
 
 /* ---------------- Hesaplayıcı ---------------- */
 function renderCalc() {
   const scale = getScale(state.settings.scale);
   const w = state.settings.midtermWeight;
-  return `<h1>Not hesaplayıcı</h1>
+  return `${pageHead('Araçlar', 'Not hesaplayıcı', 'Vize ortalamana göre finalden kaç alman gerektiğini gör')}
     <div class="grid cols-2">
       <div class="card reveal">
         <h2>Finalden kaç almalıyım?</h2>
-        <label class="field">Yarıyıl içi (vize) puanın<input id="calcMid" type="number" min="0" max="100" inputmode="decimal" placeholder="ör. 55"></label>
+        <label class="field">Yarıyıl içi (vizelerin ortalaması) puanın<input id="calcMid" type="number" min="0" max="100" inputmode="decimal" placeholder="ör. 55"></label>
         <div id="calcOut" class="need-grid"></div>
         <p class="small muted">Yarıyıl içi %${w}, final %${100 - w}. Final en az ${state.settings.finalMin} olmalı. Hesap yuvarlama payı bırakmaz, yani güvenli taraftadır.</p>
       </div>
@@ -768,10 +1170,11 @@ view.addEventListener('input', (e) => { if (e.target.id === 'calcMid') updateCal
 function renderSettings() {
   const s = state.settings;
   const pr = state.profile || {};
-  const pf = (name, label, extra = '') => `<label class="field">${label}<input name="${name}" value="${esc(pr[name] || '')}" ${extra}></label>`;
-  return `<h1>Ayarlar</h1>
+  const pf = (name, label, extra = '') => `<label class="field"><span>${label} ${OPT}</span><input name="${name}" value="${esc(pr[name] || '')}" ${extra}></label>`;
+  return `${pageHead('Araçlar', 'Ayarlar', 'Profil, değerlendirme kuralları, dönemler ve yedekleme')}
   <form class="card reveal" id="profileForm" style="margin-bottom:14px">
     <h2>Profil ve danışman</h2>
+    <p class="notice info" style="margin-top:0">Bu alanların hiçbiri zorunlu değil. İstemiyorsan boş bırak; site yine çalışır.</p>
     <div class="form-grid">
       ${pf('name', 'Ad soyad')}${pf('number', 'Öğrenci no', 'inputmode="numeric"')}${pf('department', 'Bölüm / program')}${pf('year', 'Sınıf', 'inputmode="numeric"')}
       ${pf('advisor', 'Danışman')}${pf('advisorEmail', 'Danışman e-posta', 'type="email"')}${pf('advisorPhone', 'Danışman telefon', 'type="tel"')}${pf('advisorRoom', 'Danışman odası')}
@@ -812,7 +1215,7 @@ function renderSettings() {
 view.addEventListener('submit', (e) => {
   if (e.target.id === 'profileForm') {
     e.preventDefault();
-    state.profile = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()]));
+    state.profile = { ...state.profile, ...Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()])) };
     persist('Profil kaydedildi');
     route();
     return;
@@ -859,6 +1262,26 @@ view.addEventListener('click', async (e) => {
   const course = id && allCourses().find((c) => c.id === id);
   switch (action) {
     case 'add-course': openCourseDialog(null); break;
+    case 'import-plan': openPlanDialog(); break;
+    case 'wiz-go': e.preventDefault(); wiz.step = Number(el.dataset.step); route(); break;
+    case 'wiz-dept': {
+      const card = departmentCards(catalog).flatMap((g) => g.cards).find((c) => c.key === el.dataset.key);
+      wiz.key = card.key;
+      if (card.programs.length > 1) { wiz.programId = null; route(); $('.variant-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
+      wiz.programId = card.programs[0]?.id || null; wiz.step = 2; route(); scrollTo({ top: 0, behavior: 'smooth' });
+      break;
+    }
+    case 'wiz-prog': wiz.programId = el.dataset.id; wiz.step = 2; route(); scrollTo({ top: 0, behavior: 'smooth' }); break;
+    case 'wiz-class': wiz.sinif = Number(el.dataset.n); wiz.step = 3; route(); break;
+    case 'wiz-term': applySetup(el.dataset.donem); break;
+    case 'add-elective': {
+      const prog = catalog?.programs.find((x) => x.id === sem.programId);
+      const c = prog?.courses.find((x) => x.c === el.dataset.code);
+      if (c) { sem.courses.push(fromCatalog(c, prog)); persist(`${c.n} eklendi`); route(); }
+      break;
+    }
+    case 'add-slot': openSlotDialog({ courseId: id }); break;
+    case 'edit-slot': openSlotDialog({ courseId: id, k: Number(el.dataset.k) }); break;
     case 'edit-course': openCourseDialog(course); break;
     case 'delete-course':
       if (await ask(`"${course.name}" silinsin mi? Notları ve devamsızlıkları da silinir.`)) {

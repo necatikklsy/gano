@@ -64,13 +64,13 @@ export function sampleData() {
   const s1 = uid();
   const s2 = uid();
   const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-  const c = (o) => ({ id: uid(), absences: [], slots: [], midterm: null, final: null, makeup: null, letter: '', ...o });
+  const c = (o) => ({ id: uid(), absences: [], slots: [], midterm: null, midterm2: null, final: null, makeup: null, letter: '', ...o });
   return {
     version: 1,
     settings: { ...DEFAULTS },
     activeSemester: s2,
     profile: {
-      name: 'Örnek Öğrenci', number: '000000000', department: 'Bilgisayar Mühendisliği', year: '2',
+      name: 'Örnek Öğrenci', number: '000000000', department: 'Bilgisayar Mühendisliği', faculty: 'Bilgisayar ve Bilişim Bilimleri Fakültesi', year: '2',
       advisor: 'Örnek Danışman', advisorEmail: '', advisorPhone: '', advisorRoom: 'B-305',
     },
     events: [
@@ -91,13 +91,13 @@ export function sampleData() {
       {
         id: s2, name: '2026-2027 Güz', startDate: '2026-09-14',
         courses: [
-          c({ code: 'BIL2001', name: 'Veri Yapıları', instructor: 'Örnek Hoca 4', room: 'D-201', theory: 3, practice: 2, credit: 4, ects: 6, midterm: 72, final: 80,
+          c({ code: 'BIL2001', name: 'Veri Yapıları', instructor: 'Örnek Hoca 4', room: 'D-201', theory: 3, practice: 2, credit: 4, ects: 6, midterm: 72, midterm2: 64, final: 80,
             slots: [{ day: 0, start: '09:30', end: '12:20' }, { day: 2, start: '13:30', end: '15:20' }],
             absences: [{ id: uid(), date: '2026-10-05', hours: 3, note: '' }, { id: uid(), date: '2026-11-09', hours: 2, note: 'rapor' }] }),
-          c({ code: 'MAT2001', name: 'Diferansiyel Denklemler', instructor: 'Örnek Hoca 5', room: 'A-104', theory: 4, practice: 0, credit: 4, ects: 5, midterm: 45, final: 52,
+          c({ code: 'MAT2001', name: 'Diferansiyel Denklemler', instructor: 'Örnek Hoca 5', room: 'A-104', theory: 4, practice: 0, credit: 4, ects: 5, midterm: 45, midterm2: 58,
             slots: [{ day: 1, start: '08:30', end: '12:20' }],
             absences: [{ id: uid(), date: '2026-09-29', hours: 4, note: '' }, { id: uid(), date: '2026-10-20', hours: 4, note: '' }, { id: uid(), date: '2026-11-17', hours: 4, note: '' }] }),
-          c({ code: 'ELK2003', name: 'Devre Analizi', instructor: 'Örnek Hoca 6', room: 'Lab-3', theory: 2, practice: 2, credit: 3, ects: 5, kind: 'practice', midterm: 60,
+          c({ code: 'ELK2003', name: 'Devre Analizi', instructor: 'Örnek Hoca 6', room: 'Lab-3', theory: 2, practice: 2, credit: 3, ects: 5, kind: 'practice', midterm: 60, midterm2: 70,
             slots: [{ day: 3, start: '13:30', end: '17:20' }],
             absences: [{ id: uid(), date: '2026-10-08', hours: 4, note: '' }] }),
           c({ code: 'ING2001', name: 'Mesleki İngilizce', instructor: 'Örnek Hoca 7', room: 'B-12', theory: 2, practice: 0, credit: 2, ects: 3, elective: true, midterm: 88, final: 92,

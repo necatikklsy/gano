@@ -5,16 +5,18 @@ Kurulum ya da sunucu gerektirmez; her tarayıcıda (Chrome, Safari, Firefox, Edg
 
 ## Özellikler
 
+- **Bölüm seçimi:** ilk açılışta fakültelere göre gruplanmış, sembollü ve pastel renkli bölüm kartları → sınıf (1–4, MYO'da 1–2) → Güz / Bahar. Seçilen yarıyılın zorunlu dersleri KTÜN öğretim planından kodu, kredisi, AKTS'si ve hocasıyla gelir; seçmeliler tek dokunuşla eklenir (`data/ktun-dersler.json`, 40 program, 2.646 ders)
+- **Notlarım:** her ders için Vize 1, Vize 2, Final (ve Büt) girişi. Vize girildiği anda "geçmek için finalden en az kaç" ve her harf notu için gereken final puanı görünür; harf aralıkları şeridi üstte
 - **Derslerim:** ders kodu, adı, öğretim üyesi, e-posta, derslik, teorik + uygulama saati, kredi, AKTS, seçmeli/zorunlu, ders saatleri
 - **Notlar:** yarıyıl içi, final ve bütünleme girişi; başarı puanı, harf notu, geçti/şartlı/kaldı durumu; YANO ve GANO (AKTS ağırlıklı, tekrar edilen dersin son notu sayılır)
 - **Devamsızlık:** ders başına kalan hak, sınır çizgili animasyonlu çubuk, 14 haftalık animasyonlu çizelge, tarihli kayıtlar
-- **Program:** haftalık ders programı
+- **Ders programı:** ayrı bölmede animasyonlu haftalık program; boş saate dokunarak ders saati ekleme, bugünün sütunu ve anlık saat çizgisi, haftalık saat özeti
 - **KTÜN akademik takvimi (2026-2027):** ders dönemleri, ara sınav, final, bütünleme, kayıt ve not ilanı tarihleri, resmî tatiller; takvimde işaretli ve geri sayımlı (`js/academic.js`, kaynak: ktun.edu.tr Akademik Takvim)
 - **Takvim:** vize, final, bütünleme, ödev ve proje tarihleri; aylık takvim ve "kaç gün kaldı" geri sayımı
 - **Transkript:** tüm dönemler, katsayı ve ağırlıklı puanlarla; yazdırılabilir / PDF
-- **Özet:** profil ve danışman kartı, yaklaşan sınav/ödevler, YANO-GANO gidişat grafiği, harf notu dağılımı
+- **Ana sayfa:** GANO, dönem ortalaması, ders ve devamsızlık özet kartları; bu dönemin dersleri (vize ortalaması, not ya da gereken final, devamsızlık çubuğu); bugünkü dersler; yaklaşan sınav/ödevler, YANO-GANO gidişat grafiği, harf notu dağılımı
 - **Hesapla:** "finalden kaç almalıyım?" hesaplayıcısı ve harf notu tablosu
-- **Ayarlar:** profil ve danışman bilgileri, harf notu tablosu seçimi, ağırlıklar, sınırlar, dönem yönetimi, JSON yedek alma/yükleme
+- **Ayarlar:** profil ve danışman bilgileri (hepsi zorunlu değil), harf notu tablosu seçimi, ağırlıklar, sınırlar, dönem yönetimi, JSON yedek alma/yükleme
 - Çevrimdışı çalışır, karanlık modu destekler, "hareketi azalt" tercihinde animasyonları kapatır
 
 Veriler yalnızca kullanıcının kendi tarayıcısında (localStorage) saklanır; hiçbir sunucuya gönderilmez.
@@ -59,3 +61,7 @@ Derleme adımı yoktur; depo kökü olduğu gibi yayınlanır.
 
 - **Android (Chrome):** menü → "Ana ekrana ekle" / "Uygulamayı yükle"
 - **iPhone (Safari):** Paylaş → "Ana Ekrana Ekle"
+
+## KTÜN ders kataloğu
+
+`data/ktun-dersler.json`, KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" PDF/XLSX dosyalarından okundu (2026-12-16). Ham veriden üretmek için: `python3 tools/build_catalog.py ham.json data/ktun-dersler.json`. Mimarlık, Endüstri Ürünleri Tasarımı ve Çevre Mühendisliği planları sitede okunabilir biçimde bulunamadı; bu bölümler seçilebilir, dersleri elle eklenir.

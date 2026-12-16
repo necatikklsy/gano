@@ -90,14 +90,31 @@ export function courseResult(course, settings = DEFAULTS) {
     return { score: null, letter: course.letter, coef: coefficient(course.letter, s.scale), reason: 'Elle girilen harf notu' };
   }
   const exam = isNum(course.makeup) ? course.makeup : course.final;
-  if (!isNum(course.midterm) || !isNum(exam)) return null;
+  const mid = midtermAverage(course);
+  if (!isNum(mid) || !isNum(exam)) return null;
   const w = s.midtermWeight / 100;
-  const score = round(course.midterm * w + exam * (1 - w), 2);
+  const score = round(mid * w + exam * (1 - w), 2);
   if (exam < s.finalMin) {
     return { score, letter: 'FF', coef: 0, reason: `Final/bütünleme ${s.finalMin} altında` };
   }
   const letter = letterFor(score, s.scale);
   return { score, letter, coef: coefficient(letter, s.scale), reason: null };
+}
+
+/**
+ * Yarıyıl içi puanı: girilen vizelerin (Vize 1, Vize 2) ortalaması.
+ * Tek vize girildiyse o puan kullanılır; hiç girilmediyse null.
+ */
+export function midtermAverage(course) {
+  const vals = [course.midterm, course.midterm2].filter(isNum);
+  if (!vals.length) return null;
+  return round(vals.reduce((a, b) => a + b, 0) / vals.length, 2);
+}
+
+/** Harf notu aralıkları: [{ letter, min, max, coef }] (yüksekten düşüğe). */
+export function letterRanges(scaleId) {
+  const t = getScale(scaleId).table;
+  return t.map(([min, letter, coef], i) => ({ letter, min, max: i === 0 ? 100 : t[i - 1][0] - 1, coef }));
 }
 
 export function letterFor(score, scaleId) {

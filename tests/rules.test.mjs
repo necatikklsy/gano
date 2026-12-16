@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courseResult, letterFor, summarize, requiredFinal, attendance, coefficient } from '../js/rules.js';
+import { courseResult, letterFor, summarize, requiredFinal, attendance, coefficient, midtermAverage, letterRanges, DEFAULTS } from '../js/rules.js';
 
 test('yeni tablo harf aralıkları', () => {
   const s = 'y2026';
@@ -81,4 +81,21 @@ test('devamsızlık sınırları', () => {
   assert.equal(p.limit, 5);
   assert.equal(p.level, 'over');
   assert.equal(attendance({ theory: 2, practice: 2, kind: 'theory' }).limit, 16);
+});
+
+test('iki vize ortalaması yarıyıl içi puanı olur', () => {
+  assert.equal(midtermAverage({ midterm: 60, midterm2: 80 }), 70);
+  assert.equal(midtermAverage({ midterm: 60, midterm2: null }), 60);
+  assert.equal(midtermAverage({ midterm: null, midterm2: null }), null);
+  // 70 * 0.4 + 80 * 0.6 = 76 -> BB
+  const r = courseResult({ midterm: 60, midterm2: 80, final: 80 }, DEFAULTS);
+  assert.equal(r.score, 76);
+  assert.equal(r.letter, 'BB');
+});
+
+test('harf aralıkları tabloyla uyumlu', () => {
+  const r = letterRanges('y2026');
+  assert.deepEqual(r[0], { letter: 'AA', min: 90, max: 100, coef: 4 });
+  assert.deepEqual(r.find((x) => x.letter === 'CC'), { letter: 'CC', min: 60, max: 66, coef: 2 });
+  assert.equal(r[r.length - 1].max, 44);
 });
