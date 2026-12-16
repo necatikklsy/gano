@@ -9,8 +9,11 @@ Kurulum ya da sunucu gerektirmez; her tarayıcıda (Chrome, Safari, Firefox, Edg
 - **Notlar:** yarıyıl içi, final ve bütünleme girişi; başarı puanı, harf notu, geçti/şartlı/kaldı durumu; YANO ve GANO (AKTS ağırlıklı, tekrar edilen dersin son notu sayılır)
 - **Devamsızlık:** ders başına kalan hak, sınır çizgili animasyonlu çubuk, 14 haftalık animasyonlu çizelge, tarihli kayıtlar
 - **Program:** haftalık ders programı
+- **Takvim:** vize, final, bütünleme, ödev ve proje tarihleri; aylık takvim ve "kaç gün kaldı" geri sayımı
+- **Transkript:** tüm dönemler, katsayı ve ağırlıklı puanlarla; yazdırılabilir / PDF
+- **Özet:** profil ve danışman kartı, yaklaşan sınav/ödevler, YANO-GANO gidişat grafiği, harf notu dağılımı
 - **Hesapla:** "finalden kaç almalıyım?" hesaplayıcısı ve harf notu tablosu
-- **Ayarlar:** harf notu tablosu seçimi, ağırlıklar, sınırlar, dönem yönetimi, JSON yedek alma/yükleme
+- **Ayarlar:** profil ve danışman bilgileri, harf notu tablosu seçimi, ağırlıklar, sınırlar, dönem yönetimi, JSON yedek alma/yükleme
 - Çevrimdışı çalışır, karanlık modu destekler, "hareketi azalt" tercihinde animasyonları kapatır
 
 Veriler yalnızca kullanıcının kendi tarayıcısında (localStorage) saklanır; hiçbir sunucuya gönderilmez.

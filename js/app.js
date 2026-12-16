@@ -8,6 +8,7 @@ const view = $('#view');
 const dialog = $('#dialog');
 
 let state = load();
+let calOffset = 0; // takvimde gösterilen ay (bugüne göre)
 
 const DAYS = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma'];
 const COLORS = ['#2b6cb0', '#2f855a', '#b7791f', '#9f7aea', '#d53f8c', '#dd6b20', '#319795', '#4c51bf', '#c05621', '#38a169'];
@@ -78,12 +79,13 @@ function animateIn(root) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     root.querySelectorAll('[data-width]').forEach((el) => { el.style.width = el.dataset.width; });
     root.querySelectorAll('[data-offset]').forEach((el) => { el.style.strokeDashoffset = el.dataset.offset; });
+    root.querySelectorAll('.trend, .dist').forEach((el) => el.classList.add('go'));
     root.querySelectorAll('[data-count]').forEach((el) => countUp(el, num(el.dataset.count), Number(el.dataset.dec ?? 2)));
   }));
 }
 
 /* ---------------- yönlendirme ---------------- */
-const VIEWS = { ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, hesap: renderCalc, ayarlar: renderSettings };
+const VIEWS = { ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
 
 function route() {
   const name = (location.hash || '#ozet').slice(1);
@@ -122,8 +124,23 @@ function renderSummary() {
   const risky = (sem?.courses || []).map((c) => ({ c, a: attendance(c, state.settings) })).filter((x) => ['danger', 'over'].includes(x.a.level));
   const failed = (semSum?.rows || []).filter((r) => r.status === 'failed');
 
+  const prof = state.profile || {};
+  const hour = new Date().getHours();
+  const hello = hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
+  const upcoming = upcomingEvents().slice(0, 4);
+
+  const hero = `<section class="hero reveal">
+    <div class="avatar" aria-hidden="true">${esc(initials(prof.name))}</div>
+    <div>
+      <div class="small">${hello}${prof.name ? ',' : ''}</div>
+      <h1>${esc(prof.name || 'Öğrenci')}</h1>
+      <div class="small">${[prof.number, prof.department, prof.year ? `${prof.year}. sınıf` : ''].filter(Boolean).map(esc).join(' · ') || '<a href="#ayarlar">Profil bilgilerini ekle</a>'}</div>
+    </div>
+    ${prof.advisor ? `<div class="advisor small"><span>Danışman</span><b>${esc(prof.advisor)}</b>${prof.advisorEmail ? `<a href="mailto:${esc(prof.advisorEmail)}">${esc(prof.advisorEmail)}</a>` : ''}${prof.advisorRoom ? `<span>Oda: ${esc(prof.advisorRoom)}</span>` : ''}</div>` : ''}
+  </section>`;
+
   if (!allCourses().length) {
-    return `<h1>Hoş geldin 👋</h1>
+    return `${hero}
       <div class="card empty reveal">
         <span class="big">🎓</span>
         <p>Henüz ders eklemedin. Derslerini ekleyerek GANO'nu, harf notlarını ve devamsızlığını buradan takip edebilirsin.</p>
@@ -134,7 +151,7 @@ function renderSummary() {
       </div>`;
   }
 
-  return `<h1>Özet</h1>
+  return `${hero}
   <div class="grid cols-3">
     <div class="card gauge reveal" style="--i:0">
       <svg class="ring" viewBox="0 0 130 130" role="img" aria-label="GANO ${fmt(gano)}">
@@ -146,13 +163,12 @@ function renderSummary() {
       </svg>
       <div>
         <div class="stat"><div class="num" data-count="${semSum?.yano.avg ?? ''}">—</div><div class="lbl">${esc(sem?.name)} YANO</div></div>
+        <div class="stat" style="margin-top:6px"><div class="num small-num" data-count="${sum.ectsPassed}" data-dec="0">0</div><div class="lbl">Başarılı / şartlı AKTS</div></div>
       </div>
     </div>
-    <div class="card stat reveal" style="--i:1">
-      <div class="num" data-count="${sum.gano.ects}" data-dec="0">0</div>
-      <div class="lbl">GANO'ya giren AKTS</div>
-      <div class="num" style="margin-top:8px" data-count="${sum.ectsPassed}" data-dec="0">0</div>
-      <div class="lbl">Başarılı / şartlı AKTS</div>
+    <div class="card reveal" style="--i:1">
+      <div class="row spread"><h2>Yaklaşanlar</h2><a class="small" href="#takvim">Takvim →</a></div>
+      ${upcoming.length ? `<ul class="upcoming">${upcoming.map((e, i) => eventRow(e, i)).join('')}</ul>` : '<p class="muted small">Yaklaşan sınav ya da ödev yok. <a href="#takvim">Ekle</a></p>'}
     </div>
     <div class="card reveal" style="--i:2">
       <h2>Bu dönem dikkat</h2>
@@ -161,14 +177,202 @@ function renderSummary() {
       ${failed.map((r) => `<p class="small">📝 <b>${esc(r.course.name)}</b>: ${esc(r.result.letter)} ${r.result.reason ? `(${esc(r.result.reason)})` : ''}</p>`).join('')}
     </div>
   </div>
-  <h2 style="margin-top:20px">Dönemler</h2>
-  <div class="grid cols-3">
-    ${sum.perSemester.map((p, i) => `
-      <div class="card reveal" style="--i:${i + 3}">
-        <div class="row spread"><b>${esc(p.semester.name)}</b><span class="chip">${p.rows.length} ders</span></div>
-        <div class="stat"><div class="num" data-count="${p.yano.avg ?? ''}">—</div><div class="lbl">YANO · ${p.yano.ects} AKTS</div></div>
-      </div>`).join('')}
+  <div class="grid cols-2" style="margin-top:14px">
+    <div class="card reveal" style="--i:3">
+      <h2>Ortalama gidişatı</h2>
+      ${trendChart(sum)}
+    </div>
+    <div class="card reveal" style="--i:4">
+      <h2>Harf notu dağılımı</h2>
+      ${letterChart(sum)}
+    </div>
   </div>`;
+}
+
+function initials(name) {
+  return (name || 'Ö').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toLocaleUpperCase('tr-TR')).join('');
+}
+
+/** Dönem dönem YANO ve birikimli GANO çizgisi; çizgiler ekrana çizilerek gelir. */
+function trendChart(sum) {
+  const pts = [];
+  const latest = new Map();
+  sum.perSemester.forEach((p) => {
+    p.rows.forEach((r) => {
+      if (!r.result) return;
+      const key = (r.course.code || r.course.name || r.course.id).trim().toUpperCase();
+      latest.set(key, { ects: Number(r.course.ects), coef: r.result.coef });
+    });
+    let t = 0; let e = 0;
+    latest.forEach((v) => { if (v.coef != null && v.ects > 0) { t += v.coef * v.ects; e += v.ects; } });
+    pts.push({ name: p.semester.name, yano: p.yano.avg, gano: e ? t / e : null });
+  });
+  if (!pts.some((p) => p.yano != null)) return '<p class="muted small">Not girdikçe grafik burada oluşacak.</p>';
+  const W = 460; const H = 190; const L = 30; const R = 12; const T = 12; const B = 34;
+  const x = (i) => (pts.length === 1 ? (L + W - R) / 2 : L + (i * (W - L - R)) / (pts.length - 1));
+  const y = (v) => T + (1 - v / 4) * (H - T - B);
+  const line = (key) => {
+    const d = pts.map((p, i) => (p[key] == null ? null : `${x(i)},${y(p[key])}`)).filter(Boolean);
+    return d.length ? `M${d.join(' L')}` : '';
+  };
+  const grid = [0, 1, 2, 3, 4].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="gl"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="ax">${v}</text>`).join('');
+  const dots = (key, cls) => pts.map((p, i) => (p[key] == null ? '' : `<circle cx="${x(i)}" cy="${y(p[key])}" r="4.5" class="${cls}" style="--i:${i}"><title>${esc(p.name)}: ${fmt(p[key])}</title></circle>`)).join('');
+  const short = (n) => n.replace(/20(\d\d)\s*-\s*20(\d\d)/, '$1-$2');
+  const anchor = (i) => (pts.length < 2 ? 'middle' : i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle');
+  const labels = pts.map((p, i) => `<text x="${x(i)}" y="${H - 10}" text-anchor="${anchor(i)}" class="ax">${esc(short(p.name))}</text>`).join('');
+  return `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="YANO ve GANO grafiği">
+      ${grid}
+      <path d="${line('gano')}" class="ln gano" pathLength="1"/>
+      <path d="${line('yano')}" class="ln yano" pathLength="1"/>
+      ${dots('gano', 'dt gano')}${dots('yano', 'dt yano')}${labels}
+    </svg>
+    <div class="legend small"><span class="lg yano"></span>YANO <span class="lg gano"></span>GANO</div>`;
+}
+
+function letterChart(sum) {
+  const counts = new Map(lettersOf(state.settings.scale).map((l) => [l, 0]));
+  sum.perSemester.forEach((p) => p.rows.forEach((r) => { if (r.result && counts.has(r.result.letter)) counts.set(r.result.letter, counts.get(r.result.letter) + 1); }));
+  const max = Math.max(1, ...counts.values());
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  if (!total) return '<p class="muted small">Harf notları oluştukça dağılım burada görünecek.</p>';
+  const scale = getScale(state.settings.scale);
+  return `<div class="dist">${[...counts].map(([l, n], i) => {
+    const cls = scale.failing.includes(l) ? 'f' : scale.conditional.includes(l) ? 'c' : 'p';
+    return `<div class="dcol" title="${l}: ${n} ders"><span class="dn">${n || ''}</span><div class="dbar ${cls}" style="--h:${(n / max) * 100}%;--i:${i}"></div><span class="dl">${l}</span></div>`;
+  }).join('')}</div>`;
+}
+
+/* ---------------- Takvim (sınav, ödev, etkinlik) ---------------- */
+const EVENT_TYPES = {
+  midterm: { label: 'Vize', icon: '📝', color: '#2b6cb0' },
+  final: { label: 'Final', icon: '🎯', color: '#c53030' },
+  makeup: { label: 'Bütünleme', icon: '🔁', color: '#9c4221' },
+  homework: { label: 'Ödev', icon: '📌', color: '#2f855a' },
+  project: { label: 'Proje / Rapor', icon: '🧪', color: '#6b46c1' },
+  other: { label: 'Diğer', icon: '⭐', color: '#b7791f' },
+};
+
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const dayDiff = (dateStr) => Math.round((new Date(`${dateStr}T00:00`) - today()) / 864e5);
+
+function upcomingEvents() {
+  return (state.events || [])
+    .filter((e) => e.date && dayDiff(e.date) >= 0 && !e.done)
+    .sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`));
+}
+
+function eventRow(e, i) {
+  const t = EVENT_TYPES[e.type] || EVENT_TYPES.other;
+  const d = dayDiff(e.date);
+  const when = d === 0 ? 'Bugün' : d === 1 ? 'Yarın' : d < 0 ? `${-d} gün önce` : null;
+  return `<li class="ev reveal ${d >= 0 && d <= 3 && !e.done ? 'soon' : ''} ${e.done ? 'done' : ''}" style="--i:${i};--c:${t.color}">
+    <span class="ev-icon" aria-hidden="true">${t.icon}</span>
+    <span class="ev-body"><b>${esc(e.title)}</b><span class="small muted">${t.label} · ${new Date(`${e.date}T00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' })}${e.time ? ` · ${esc(e.time)}` : ''}${e.note ? ` · ${esc(e.note)}` : ''}</span></span>
+    <span class="ev-count">${when ? `<b>${when}</b>` : `<b data-count="${d}" data-dec="0">0</b><small>gün</small>`}</span>
+  </li>`;
+}
+
+function renderCalendar() {
+  const base = new Date();
+  base.setDate(1);
+  base.setMonth(base.getMonth() + calOffset);
+  const y = base.getFullYear(); const m = base.getMonth();
+  const first = (new Date(y, m, 1).getDay() + 6) % 7; // Pazartesi = 0
+  const daysIn = new Date(y, m + 1, 0).getDate();
+  const iso = (d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push('<div class="cd empty-cell"></div>');
+  for (let d = 1; d <= daysIn; d++) {
+    const evs = (state.events || []).filter((e) => e.date === iso(d));
+    cells.push(`<button class="cd ${iso(d) === todayIso ? 'today' : ''}" data-action="add-event" data-date="${iso(d)}" style="--i:${d}" aria-label="${d} ${base.toLocaleDateString('tr-TR', { month: 'long' })}${evs.length ? `, ${evs.length} etkinlik` : ''}">
+      <span class="cn">${d}</span>
+      <span class="cdots">${evs.slice(0, 3).map((e) => `<i style="background:${(EVENT_TYPES[e.type] || EVENT_TYPES.other).color}"></i>`).join('')}</span>
+    </button>`);
+  }
+  const all = [...(state.events || [])].sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`));
+  const next = all.filter((e) => dayDiff(e.date) >= 0);
+  const past = all.filter((e) => dayDiff(e.date) < 0).reverse();
+  const list = (arr) => `<ul class="upcoming">${arr.map((e, i) => eventRow(e, i).replace('</li>', `<span class="ev-tools"><button class="icon" data-action="toggle-event" data-id="${e.id}" title="Tamamlandı">${e.done ? '↩️' : '✓'}</button><button class="icon" data-action="edit-event" data-id="${e.id}" title="Düzenle">✏️</button><button class="icon" data-action="delete-event" data-id="${e.id}" title="Sil">🗑️</button></span></li>`)).join('')}</ul>`;
+  return `<div class="row spread"><h1>Takvim</h1><button data-action="add-event">+ Sınav / ödev ekle</button></div>
+    <div class="grid cols-2">
+      <div class="card reveal">
+        <div class="row spread cal-head">
+          <button class="icon" data-action="cal-prev" aria-label="Önceki ay">‹</button>
+          <b>${base.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}</b>
+          <button class="icon" data-action="cal-next" aria-label="Sonraki ay">›</button>
+        </div>
+        <div class="cal">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((d) => `<div class="cw">${d}</div>`).join('')}${cells.join('')}</div>
+        <div class="legend small">${Object.values(EVENT_TYPES).map((t) => `<span class="lg" style="background:${t.color}"></span>${t.label}`).join(' ')}</div>
+      </div>
+      <div class="card reveal" style="--i:1">
+        <h2>Yaklaşanlar</h2>
+        ${next.length ? list(next) : '<p class="muted small">Yaklaşan etkinlik yok. Takvimde bir güne dokunarak ekleyebilirsin.</p>'}
+        ${past.length ? `<details><summary class="small muted">Geçmiş (${past.length})</summary>${list(past)}</details>` : ''}
+      </div>
+    </div>`;
+}
+
+function openEventDialog(ev, presetDate) {
+  const e = ev || {};
+  const courses = currentSemester().courses;
+  dialog.innerHTML = `<form method="dialog" id="eventForm">
+    <h2>${ev ? 'Etkinliği düzenle' : 'Sınav / ödev ekle'}</h2>
+    <div class="form-grid">
+      <label class="field">Tür<select name="type">${Object.entries(EVENT_TYPES).map(([k, t]) => `<option value="${k}" ${e.type === k ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
+      <label class="field">Ders<select name="course"><option value="">—</option>${courses.map((c) => `<option value="${c.id}" ${e.courseId === c.id ? 'selected' : ''}>${esc(c.code || c.name)}</option>`).join('')}</select></label>
+      <label class="field wide">Başlık<input name="title" value="${esc(e.title)}" placeholder="Boş bırakırsan ders ve türden oluşur"></label>
+      <label class="field">Tarih<input type="date" name="date" required value="${esc(e.date || presetDate || new Date().toISOString().slice(0, 10))}"></label>
+      <label class="field">Saat<input type="time" name="time" value="${esc(e.time || '')}"></label>
+      <label class="field wide">Not / yer<input name="note" value="${esc(e.note)}" placeholder="ör. A-104, konu 1-5"></label>
+    </div>
+    <div class="actions"><button type="button" class="ghost" data-close>Vazgeç</button><button type="submit">Kaydet</button></div>
+  </form>`;
+  const form = $('#eventForm', dialog);
+  form.addEventListener('click', (x) => { if (x.target.matches('[data-close]')) dialog.close(); });
+  form.addEventListener('submit', (x) => {
+    x.preventDefault();
+    const fd = new FormData(form);
+    const course = courses.find((c) => c.id === fd.get('course'));
+    const type = fd.get('type');
+    const data = {
+      type, courseId: course?.id || '', date: fd.get('date'), time: fd.get('time'), note: fd.get('note').trim(),
+      title: fd.get('title').trim() || `${course ? `${course.name} ` : ''}${EVENT_TYPES[type].label.toLocaleLowerCase('tr-TR')}`,
+    };
+    if (ev) Object.assign(ev, data);
+    else state.events.push({ id: uid(), done: false, ...data });
+    dialog.close();
+    const d = dayDiff(data.date);
+    persist(d > 0 ? `Kaydedildi · ${d} gün kaldı` : 'Kaydedildi');
+    route();
+  });
+  dialog.showModal();
+}
+
+/* ---------------- Transkript ---------------- */
+function renderTranscript() {
+  const sum = summarize(state.semesters, state.settings);
+  const prof = state.profile || {};
+  const scale = getScale(state.settings.scale);
+  const blocks = sum.perSemester.map((p, i) => `
+    <section class="card tr-sem reveal" style="--i:${i}">
+      <div class="row spread"><h2>${esc(p.semester.name)}</h2><span class="small muted">YANO <b>${fmt(p.yano.avg)}</b> · ${p.yano.ects} AKTS</span></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Kod</th><th>Ders adı</th><th>Kredi</th><th>AKTS</th><th>Not</th><th>Katsayı</th><th>Ağırlıklı</th></tr></thead>
+        <tbody>${p.rows.map((r) => `<tr>
+          <td>${esc(r.course.code)}</td><td>${esc(r.course.name)}</td><td>${esc(r.course.credit ?? '—')}</td><td>${esc(r.course.ects)}</td>
+          <td><span class="letter st-${r.status}">${esc(r.result?.letter || '—')}</span></td>
+          <td>${r.result?.coef != null ? fmt(r.result.coef) : '—'}</td>
+          <td>${r.result?.coef != null ? fmt(r.result.coef * Number(r.course.ects)) : '—'}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </section>`).join('');
+  return `<div class="row spread no-print"><h1>Transkript</h1><button class="ghost" data-action="print">🖨️ Yazdır / PDF</button></div>
+    <div class="card tr-head reveal">
+      <div><b>${esc(prof.name || 'Öğrenci')}</b> ${prof.number ? `· ${esc(prof.number)}` : ''}<br><span class="small muted">${esc(prof.department || '')} · Konya Teknik Üniversitesi</span></div>
+      <div class="tr-gano"><span class="small muted">GANO</span><b data-count="${sum.gano.avg ?? ''}">—</b><span class="small muted">${sum.gano.ects} AKTS</span></div>
+    </div>
+    ${blocks}
+    <p class="small muted">Bu belge resmî değildir; öğrencinin kendi girdiği notlardan hesaplanmıştır. Tablo: ${esc(scale.label)}.</p>`;
 }
 
 /* ---------------- Derslerim ---------------- */
@@ -490,7 +694,17 @@ view.addEventListener('input', (e) => { if (e.target.id === 'calcMid') updateCal
 /* ---------------- Ayarlar ---------------- */
 function renderSettings() {
   const s = state.settings;
+  const pr = state.profile || {};
+  const pf = (name, label, extra = '') => `<label class="field">${label}<input name="${name}" value="${esc(pr[name] || '')}" ${extra}></label>`;
   return `<h1>Ayarlar</h1>
+  <form class="card reveal" id="profileForm" style="margin-bottom:14px">
+    <h2>Profil ve danışman</h2>
+    <div class="form-grid">
+      ${pf('name', 'Ad soyad')}${pf('number', 'Öğrenci no', 'inputmode="numeric"')}${pf('department', 'Bölüm / program')}${pf('year', 'Sınıf', 'inputmode="numeric"')}
+      ${pf('advisor', 'Danışman')}${pf('advisorEmail', 'Danışman e-posta', 'type="email"')}${pf('advisorPhone', 'Danışman telefon', 'type="tel"')}${pf('advisorRoom', 'Danışman odası')}
+    </div>
+    <div class="row" style="margin-top:12px"><button type="submit">Profili kaydet</button></div>
+  </form>
   <div class="grid cols-2">
     <form class="card reveal" id="settingsForm">
       <h2>Değerlendirme kuralları</h2>
@@ -523,6 +737,13 @@ function renderSettings() {
 }
 
 view.addEventListener('submit', (e) => {
+  if (e.target.id === 'profileForm') {
+    e.preventDefault();
+    state.profile = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()]));
+    persist('Profil kaydedildi');
+    route();
+    return;
+  }
   if (e.target.id !== 'settingsForm') return;
   e.preventDefault();
   const fd = new FormData(e.target);
@@ -617,6 +838,21 @@ view.addEventListener('click', (e) => {
         localStorage.clear(); state = load(); persist('Veriler silindi'); location.hash = '#ozet'; route();
       }
       break;
+    case 'add-event': openEventDialog(null, el.dataset.date); break;
+    case 'edit-event': openEventDialog(state.events.find((x) => x.id === id)); break;
+    case 'toggle-event': {
+      const ev = state.events.find((x) => x.id === id);
+      ev.done = !ev.done;
+      persist(ev.done ? 'Tamamlandı olarak işaretlendi 🎉' : 'Geri alındı');
+      route();
+      break;
+    }
+    case 'delete-event':
+      if (confirm('Bu etkinlik silinsin mi?')) { state.events = state.events.filter((x) => x.id !== id); persist('Silindi'); route(); }
+      break;
+    case 'cal-prev': calOffset -= 1; route(); break;
+    case 'cal-next': calOffset += 1; route(); break;
+    case 'print': window.print(); break;
     case 'sample': state = sampleData(); persist('Örnek veriler yüklendi'); route(); break;
     default: break;
   }

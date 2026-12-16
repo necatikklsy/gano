@@ -11,6 +11,8 @@ function emptyState() {
     settings: { ...DEFAULTS },
     semesters: [{ id, name: '2026-2027 Güz', startDate: '2026-09-21', courses: [] }],
     activeSemester: id,
+    profile: {},
+    events: [],
   };
 }
 
@@ -21,6 +23,8 @@ function normalize(s) {
     sem.id = sem.id || uid();
     sem.courses = (sem.courses || []).map((c) => ({ absences: [], slots: [], ...c, id: c.id || uid() }));
   });
+  s.profile = s.profile || {};
+  s.events = (s.events || []).map((e) => ({ ...e, id: e.id || uid() }));
   if (!s.semesters.some((x) => x.id === s.activeSemester)) s.activeSemester = s.semesters[s.semesters.length - 1].id;
   return s;
 }
@@ -55,11 +59,22 @@ export function importJson(text) {
 export function sampleData() {
   const s1 = uid();
   const s2 = uid();
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   const c = (o) => ({ id: uid(), absences: [], slots: [], midterm: null, final: null, makeup: null, letter: '', ...o });
   return {
     version: 1,
     settings: { ...DEFAULTS },
     activeSemester: s2,
+    profile: {
+      name: 'Örnek Öğrenci', number: '000000000', department: 'Bilgisayar Mühendisliği', year: '2',
+      advisor: 'Örnek Danışman', advisorEmail: '', advisorPhone: '', advisorRoom: 'B-305',
+    },
+    events: [
+      { id: uid(), title: 'Veri Yapıları ödev 2', type: 'homework', date: day(2), time: '23:59', note: '' },
+      { id: uid(), title: 'Diferansiyel Denklemler finali', type: 'final', date: day(9), time: '10:00', note: 'A-104' },
+      { id: uid(), title: 'Devre Analizi laboratuvar raporu', type: 'project', date: day(5), time: '17:00', note: '' },
+      { id: uid(), title: 'Mesleki İngilizce sunumu', type: 'other', date: day(14), time: '10:30', note: '' },
+    ],
     semesters: [
       {
         id: s1, name: '2025-2026 Bahar', startDate: '2026-02-16',
