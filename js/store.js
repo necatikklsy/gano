@@ -1,6 +1,7 @@
 import { DEFAULTS } from './rules.js';
 
-const KEY = 'gano.v1';
+// Yeni sürüm temiz başlar; eski 'gano.v1' kaydı tarayıcıda silinmeden durur.
+const KEY = 'gano.v3';
 
 /** "2026-2027 Güz · 2. sınıf" gibi bir addan akademik dönemi çıkarır: "2026-2027 Güz". */
 export function termOf(name) {
