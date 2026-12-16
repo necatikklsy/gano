@@ -609,3 +609,25 @@ label.field > span { display: flex; align-items: center; gap: 4px; flex-wrap: wr
   .page-h h1 { font-size: 1.3rem; }
 }
 #profileForm .form-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); align-items: end; }
+
+/* ---------- İlk açılış: menüsüz, sade karşılama ---------- */
+body.onboarding .side { display: none; }
+body.onboarding .shell { display: block; background: none; }
+body.onboarding main { max-width: 880px; padding-top: 36px; }
+.welcome { display: flex; gap: 18px; align-items: center; margin-bottom: 22px; padding: 22px; border-radius: 20px; background: linear-gradient(120deg, var(--lav), var(--sky) 60%, var(--mint)); color: var(--ink); }
+.welcome img { background: #fff; border-radius: 16px; padding: 6px; flex: 0 0 auto; box-shadow: var(--shadow); }
+.welcome h1 { margin: 2px 0 6px; font-size: 1.7rem; }
+.welcome p { margin: 0; max-width: 560px; }
+.welcome .kicker { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
+@media (prefers-color-scheme: dark) { .welcome { color: var(--text); } }
+h2.q { font-size: 1.15rem; margin: 6px 0 12px; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 14px; }
+.crumbs .chip { font-size: .85rem; padding: 4px 12px; background: var(--card); }
+.choice.short { min-height: 120px; }
+a.choice { color: var(--pi); }
+@media (max-width: 560px) {
+  .welcome { flex-direction: column; align-items: flex-start; padding: 18px; }
+  .welcome img { width: 48px; height: 48px; }
+  .big-choices { grid-template-columns: 1fr 1fr; }
+  .choice { min-height: 120px; padding: 14px; }
+}

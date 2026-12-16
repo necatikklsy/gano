@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma için uygulama dosyalarını önbelleğe alır.
-const CACHE = 'gano-v5';
+const CACHE = 'gano-v6';
 const ASSETS = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/rules.js', 'js/store.js', 'js/academic.js', 'js/departments.js', 'data/ktun-dersler.json',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',

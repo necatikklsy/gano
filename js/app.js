@@ -125,13 +125,16 @@ function ask(message, defaultValue) {
 }
 
 /* ---------------- yönlendirme ---------------- */
-const VIEWS = { kurulum: renderSetup, ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
+const VIEWS = { diger: renderMore, kurulum: renderSetup, ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
 
 function route() {
-  const fresh = !allCourses().length && !state.profile?.department;
-  const name = (location.hash || (fresh ? '#kurulum' : '#ozet')).slice(1);
+  const fresh = isFresh();
+  let name = (location.hash || '#ozet').slice(1);
+  if (fresh && name !== 'kurulum') name = 'kurulum';
+  document.body.classList.toggle('onboarding', fresh);
   const fn = VIEWS[name] || renderSummary;
-  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === (VIEWS[name] ? name : 'ozet')));
+  const tab = !VIEWS[name] ? 'ozet' : ['dersler', 'transkript', 'hesap', 'kurulum', 'ayarlar'].includes(name) ? 'diger' : name;
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === tab));
   renderSemesterSelect();
   view.classList.remove('view-enter');
   view.innerHTML = fn();
@@ -167,9 +170,9 @@ function renderSummary() {
   const risky = atts.filter((x) => ['danger', 'over'].includes(x.a.level));
   const semEcts = (sem?.courses || []).reduce((a, c) => a + (Number(c.ects) || 0), 0);
 
-  const info = [prof.department, prof.year ? `${prof.year}. sınıf` : '', sem?.name].filter(Boolean);
+  const info = [prof.department, sem?.name].filter(Boolean);
   const hero = `<section class="hero reveal">
-    <div class="avatar" aria-hidden="true">${esc(initials(prof.name))}</div>
+    <div class="avatar" aria-hidden="true">${prof.name ? esc(initials(prof.name)) : '🎓'}</div>
     <div>
       <div class="small">${hello}${prof.name ? ',' : ''}</div>
       <h1>${esc(prof.name || 'Hoş geldin')}</h1>
@@ -177,7 +180,6 @@ function renderSummary() {
     </div>
     <div class="row" style="margin-left:auto">
       ${prof.advisor ? `<div class="advisor small"><span>Danışman</span><b>${esc(prof.advisor)}</b>${prof.advisorRoom ? `<span>Oda: ${esc(prof.advisorRoom)}</span>` : ''}</div>` : ''}
-      <a class="btn ghost" href="#kurulum" style="text-decoration:none;background:rgba(255,255,255,.6);color:var(--ink)">🏫 Bölüm / dönem değiştir</a>
     </div>
   </section>`;
 
@@ -235,11 +237,19 @@ function renderSummary() {
         ${(() => { const up = upcomingEvents().slice(0, 3); return up.length ? `<ul class="upcoming">${up.map((e, i) => eventRow(e, i)).join('')}</ul>` : '<p class="muted small" style="margin:0">Yaklaşan sınav ya da ödev yok. <a href="#takvim">Ekle</a></p>'; })()}
       </div>
     </div>
-  </div>
-  <div class="grid cols-2" style="margin-top:14px">
-    <div class="card reveal" style="--i:5"><h2>Ortalama gidişatı</h2>${trendChart(sum)}</div>
-    <div class="card reveal" style="--i:6"><h2>Harf notu dağılımı</h2>${letterChart(sum)}</div>
   </div>`;
+}
+
+/* ---------------- Diğer ---------------- */
+function renderMore() {
+  const items = [
+    ['#dersler', '📚', 'Ders bilgileri', 'Kod, kredi, hoca, derslik; elle ders ekleme', 'sky'],
+    ['#transkript', '📄', 'Transkript ve grafikler', 'Tüm dönemler, ortalama gidişatı, yazdırma', 'lav'],
+    ['#hesap', '🧮', 'Not hesaplayıcı', 'Finalden kaç almalıyım?', 'mint'],
+    ['#kurulum', '🏫', 'Bölüm / dönem değiştir', 'Yeni dönem ekle ya da bölümünü değiştir', 'peach'],
+    ['#ayarlar', '⚙️', 'Ayarlar', 'Profil, kurallar, yedekleme', 'butter'],
+  ];
+  return `${pageHead('Menü', 'Diğer', '')}<div class="big-choices">${items.map(([h, e, t, d, c], i) => `<a class="choice" href="${h}" style="--i:${i};--pb:var(--${c});--pi:var(--${c}-ink);text-decoration:none"><span class="emo">${e}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
 }
 
 const attaFor = (atts, c) => (atts.find((x) => x.c.id === c.id) || { a: attendance(c, state.settings) }).a;
@@ -507,6 +517,10 @@ function renderTranscript() {
       <div><b>${esc(prof.name || 'Öğrenci')}</b> ${prof.number ? `· ${esc(prof.number)}` : ''}<br><span class="small muted">${esc(prof.department || '')} · Konya Teknik Üniversitesi</span></div>
       <div class="tr-gano"><span class="small muted">GANO</span><b data-count="${sum.gano.avg ?? ''}">—</b><span class="small muted">${sum.gano.ects} AKTS</span></div>
     </div>
+    <div class="grid cols-2 no-print" style="margin-bottom:14px">
+      <div class="card reveal"><h2>Ortalama gidişatı</h2>${trendChart(sum)}</div>
+      <div class="card reveal" style="--i:1"><h2>Harf notu dağılımı</h2>${letterChart(sum)}</div>
+    </div>
     ${blocks}
     <p class="small muted">Bu belge resmî değildir; öğrencinin kendi girdiği notlardan hesaplanmıştır. Tablo: ${esc(scale.label)}.</p>`;
 }
@@ -740,7 +754,8 @@ async function openPlanDialog() {
 }
 
 /* ---------------- Bölüm → sınıf → dönem seçimi ---------------- */
-const wiz = { step: 1, key: null, programId: null, sinif: null };
+const wiz = { step: 1, fac: null, key: null, programId: null, sinif: null };
+const isFresh = () => !allCourses().length && !state.profile?.department;
 
 function fromCatalog(c, p) {
   return {
@@ -752,61 +767,61 @@ function fromCatalog(c, p) {
 }
 
 function renderSetup() {
-  const head = pageHead('Başlangıç', 'Bölümünü seç', 'Bölüm, sınıf ve dönemini seç; derslerin KTÜN öğretim planından kredisi ve AKTS\'siyle gelsin.');
+  const fresh = isFresh();
+  if (wiz.step === 1) { wiz.fac = null; wiz.key = null; wiz.programId = null; }
+  const head = fresh
+    ? `<header class="welcome reveal"><img src="icons/icon.svg" alt="" width="64" height="64"><div><div class="kicker">KTÜN öğrencileri için</div><h1>Hoş geldin! 👋</h1><p>Bölümünü, sınıfını ve dönemini seç; derslerin kredisi ve AKTS'siyle hazır gelsin. Sonra vize ve final notlarını girersin.</p></div></header>`
+    : pageHead('Ayarlar', 'Bölüm ve dönem seçimi', 'Yeni bir dönem eklemek ya da bölümünü değiştirmek için');
   if (!catalog) {
-    loadCatalog().then(() => { if (location.hash.slice(1) === 'kurulum' || !location.hash) route(); })
+    loadCatalog().then(() => { if (location.hash.slice(1) === 'kurulum' || !location.hash || isFresh()) route(); })
       .catch((err) => { view.innerHTML = `${head}<div class="card"><p>Bölüm listesi yüklenemedi (${esc(err.message)}). İnternet bağlantını kontrol et.</p></div>`; });
     return `${head}<div class="card"><p class="muted">KTÜN bölümleri yükleniyor…</p></div>`;
   }
   const groups = departmentCards(catalog);
   const cards = groups.flatMap((g) => g.cards);
   const card = cards.find((c) => c.key === wiz.key);
-  if (!card && wiz.step > 1) wiz.step = 1;
+  const group = groups.find((g) => g.faculty === wiz.fac);
+  if ((wiz.step >= 2 && !group) || (wiz.step >= 3 && !card)) wiz.step = 1;
   const prog = catalog.programs.find((p) => p.id === wiz.programId) || null;
-  const names = ['Bölüm', 'Sınıf', 'Dönem', 'Dersler ve notlar'];
+  const names = ['Fakülte', 'Bölüm', 'Sınıf', 'Dönem'];
   const steps = `<ol class="steps reveal">${names.map((n, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'on' : ''}" ${i + 1 < wiz.step ? `data-action="wiz-go" data-step="${i + 1}"` : ''}>${n}</li>`).join('')}</ol>`;
-  const chosen = card ? `<div class="notice info reveal">${card.icon} <b>${esc(card.name)}</b>${prog?.variant ? ` · ${esc(prog.variant)}` : ''}${wiz.sinif && wiz.step > 2 ? ` · ${wiz.sinif}. sınıf` : ''} · <a href="#kurulum" data-action="wiz-go" data-step="1">değiştir</a></div>` : '';
-
-  if (wiz.step === 1) {
-    const body = groups.map((g) => `<section class="fac" data-fac>
-      <h2 class="fac-h"><span>${g.icon}</span>${esc(g.short)}</h2>
-      <div class="dept-grid">${g.cards.map((c, i) => {
-        const count = c.programs.reduce((a, p) => Math.max(a, p.courses.length), 0);
-        const sub = c.missing ? 'Plan sitede yok · dersleri elle eklersin' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders · ${classCount(c.programs[0])} sınıf`;
-        return `<button class="dept ${c.key === wiz.key ? 'sel' : ''} ${c.missing ? 'missing' : ''}" style="--i:${i};--pb:${c.pastel.bg};--pi:${c.pastel.ink}" data-action="wiz-dept" data-key="${esc(c.key)}" data-name="${esc(c.name.toLocaleLowerCase('tr-TR'))}">
-          <span class="emo" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${sub}</small>${c.missing ? '<span class="tag">Elle</span>' : ''}</button>`;
-      }).join('')}</div>
-      ${card && card.faculty === g.faculty && card.programs.length > 1 ? `<div class="variant-box" style="margin-top:12px"><b>${card.icon} ${esc(card.name)}</b> · Hangi öğretim planına tabisin?
-        <div class="row" style="margin-top:10px">${card.programs.map((p) => `<button data-action="wiz-prog" data-id="${p.id}">${esc(p.variant || p.program)}</button>`).join('')}</div></div>` : ''}
-    </section>`).join('');
-    return `${head}${steps}<input class="setup-search reveal" id="deptSearch" type="search" placeholder="🔎 Bölüm ara (ör. bilgisayar, inşaat, makine)" aria-label="Bölüm ara">${body}
-      <p class="small muted">Kaynak: KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" dosyaları (${esc(catalog.read || '')}).</p>`;
-  }
-
-  if (wiz.step === 2) {
-    const n = prog ? classCount(prog) : (/Meslek/i.test(card.faculty) ? 2 : 4);
-    const choices = Array.from({ length: n }, (_, k) => {
-      const i = k + 1;
-      const cnt = prog ? prog.courses.filter((c) => c.s === 2 * i - 1 || c.s === 2 * i).length : 0;
-      const p = PASTELS[k % PASTELS.length];
-      return `<button class="choice" style="--i:${k};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-class" data-n="${i}"><span class="n">${i}.</span><b>sınıf</b><small>${2 * i - 1}. ve ${2 * i}. yarıyıl${prog ? ` · ${cnt} ders` : ''}</small></button>`;
-    }).join('');
-    return `${head}${steps}${chosen}<h2 class="fac-h">Kaçıncı sınıftasın?</h2><div class="big-choices">${choices}</div>`;
-  }
-
-  // 3. adım: dönem
-  const term = (donem, i) => {
-    const ys = yariyil(wiz.sinif, donem);
-    const list = prog ? prog.courses.filter((c) => c.s === ys) : [];
-    const req = list.filter((c) => !c.e);
-    const ects = req.reduce((a, c) => a + (Number(c.a) || 0), 0);
-    const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === (donem === 'bahar' ? 'Bahar' : 'Güz'));
-    const look = donem === 'bahar' ? { e: '🌸', bg: 'var(--rose)', ink: 'var(--rose-ink)', n: 'Bahar dönemi' } : { e: '🍂', bg: 'var(--peach)', ink: 'var(--peach-ink)', n: 'Güz dönemi' };
-    return `<button class="choice" style="--i:${i};--pb:${look.bg};--pi:${look.ink}" data-action="wiz-term" data-donem="${donem}">
-      <span class="emo">${look.e}</span><b>${look.n}</b><small>${ys}. yarıyıl${t ? ` · ${rangeText(t)}` : ''}</small>
-      <small>${prog ? `${req.length} zorunlu ders · ${fmt(ects, 0)} AKTS${list.length > req.length ? ` · ${list.length - req.length} seçmeli` : ''}` : 'Dersleri sonra elle ekleyeceksin'}</small></button>`;
+  const back = wiz.step > 1 ? `<button class="ghost back" data-action="wiz-go" data-step="${wiz.step - 1}">← Geri</button>` : '';
+  const crumbs = [group && `${group.icon} ${esc(group.short)}`, wiz.step > 2 && card && `${card.icon} ${esc(card.name)}${prog?.variant ? ` (${esc(prog.variant)})` : ''}`, wiz.step > 3 && wiz.sinif && `${wiz.sinif}. sınıf`].filter(Boolean);
+  const chosen = crumbs.length ? `<div class="crumbs reveal">${crumbs.map((c) => `<span class="chip">${c}</span>`).join('')}</div>` : '';
+  const deptBtn = (c, i) => {
+    const count = c.programs.reduce((a, p) => Math.max(a, p.courses.length), 0);
+    const sub = c.missing ? 'Dersleri elle eklenir' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders`;
+    return `<button class="dept ${c.missing ? 'missing' : ''}" style="--i:${i};--pb:${c.pastel.bg};--pi:${c.pastel.ink}" data-action="wiz-dept" data-key="${esc(c.key)}" data-name="${esc(c.name.toLocaleLowerCase('tr-TR'))}">
+      <span class="emo" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${sub}</small></button>`;
   };
-  return `${head}${steps}${chosen}<h2 class="fac-h">Hangi dönem?</h2><div class="big-choices">${term('guz', 0)}${term('bahar', 1)}</div>`;
+  let body;
+  if (wiz.step === 1) {
+    body = `<h2 class="q">Hangi fakültedesin?</h2>
+      <div class="big-choices" id="facGrid">${groups.map((g, i) => { const p = PASTELS[g.p]; return `<button class="choice" style="--i:${i};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-fac" data-fac="${esc(g.faculty)}"><span class="emo">${g.icon}</span><b>${esc(g.short)}</b><small>${g.cards.length} bölüm / program</small></button>`; }).join('')}</div>
+      <input class="setup-search" id="deptSearch" type="search" placeholder="🔎 ya da bölümünü yazarak ara" aria-label="Bölüm ara" style="margin-top:18px">
+      <div class="dept-grid" id="searchResults" hidden>${cards.map((c, i) => deptBtn(c, i)).join('')}</div>`;
+  } else if (wiz.step === 2) {
+    body = `<h2 class="q">Bölümün hangisi?</h2><div class="dept-grid">${group.cards.map(deptBtn).join('')}</div>
+      ${card && card.faculty === group.faculty && card.programs.length > 1 ? `<div class="variant-box" style="margin-top:14px"><b>${card.icon} ${esc(card.name)}</b> · Hangi öğretim planına tabisin?
+        <div class="row" style="margin-top:10px">${card.programs.map((p) => `<button data-action="wiz-prog" data-id="${p.id}">${esc(p.variant || p.program)}</button>`).join('')}</div></div>` : ''}`;
+  } else if (wiz.step === 3) {
+    const n = prog ? classCount(prog) : (/Meslek/i.test(card.faculty) ? 2 : 4);
+    body = `<h2 class="q">Kaçıncı sınıftasın?</h2><div class="big-choices">${Array.from({ length: n }, (_, k) => {
+      const p = PASTELS[k % PASTELS.length];
+      return `<button class="choice short" style="--i:${k};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-class" data-n="${k + 1}"><span class="n">${k + 1}.</span><b>sınıf</b></button>`;
+    }).join('')}</div>`;
+  } else {
+    const term = (donem, i) => {
+      const ys = yariyil(wiz.sinif, donem);
+      const req = prog ? prog.courses.filter((c) => c.s === ys && !c.e) : [];
+      const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === (donem === 'bahar' ? 'Bahar' : 'Güz'));
+      const look = donem === 'bahar' ? { e: '🌸', bg: 'var(--rose)', ink: 'var(--rose-ink)', n: 'Bahar dönemi' } : { e: '🍂', bg: 'var(--peach)', ink: 'var(--peach-ink)', n: 'Güz dönemi' };
+      return `<button class="choice" style="--i:${i};--pb:${look.bg};--pi:${look.ink}" data-action="wiz-term" data-donem="${donem}">
+        <span class="emo">${look.e}</span><b>${look.n}</b><small>${t ? rangeText(t) : ''}</small><small>${prog ? `${req.length} ders hazır gelecek` : 'Dersleri sonra elle ekleyeceksin'}</small></button>`;
+    };
+    body = `<h2 class="q">Hangi dönem?</h2><div class="big-choices">${term('guz', 0)}${term('bahar', 1)}</div>`;
+  }
+  return `<div class="setup">${head}${steps}${chosen}${body}<div class="row" style="margin-top:18px">${back}${fresh ? '<button class="ghost" data-action="sample" style="margin-left:auto">Sadece göz at (örnek verilerle)</button>' : ''}</div></div>`;
 }
 
 function applySetup(donem) {
@@ -953,11 +968,9 @@ view.addEventListener('change', (e) => {
 view.addEventListener('input', (e) => {
   if (e.target.id !== 'deptSearch') return;
   const q = e.target.value.trim().toLocaleLowerCase('tr-TR');
-  view.querySelectorAll('[data-fac]').forEach((sec) => {
-    let any = false;
-    sec.querySelectorAll('.dept').forEach((b) => { const ok = !q || b.dataset.name.includes(q); b.hidden = !ok; any = any || ok; });
-    sec.hidden = !any;
-  });
+  $('#facGrid').hidden = !!q;
+  $('#searchResults').hidden = !q;
+  view.querySelectorAll('#searchResults .dept').forEach((b) => { b.hidden = !b.dataset.name.includes(q); });
 });
 
 /* ---------------- Devamsızlık ---------------- */
@@ -1264,15 +1277,16 @@ view.addEventListener('click', async (e) => {
     case 'add-course': openCourseDialog(null); break;
     case 'import-plan': openPlanDialog(); break;
     case 'wiz-go': e.preventDefault(); wiz.step = Number(el.dataset.step); route(); break;
+    case 'wiz-fac': wiz.fac = el.dataset.fac; wiz.step = 2; route(); scrollTo({ top: 0, behavior: 'smooth' }); break;
     case 'wiz-dept': {
       const card = departmentCards(catalog).flatMap((g) => g.cards).find((c) => c.key === el.dataset.key);
-      wiz.key = card.key;
-      if (card.programs.length > 1) { wiz.programId = null; route(); $('.variant-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
-      wiz.programId = card.programs[0]?.id || null; wiz.step = 2; route(); scrollTo({ top: 0, behavior: 'smooth' });
+      wiz.key = card.key; wiz.fac = card.faculty;
+      if (card.programs.length > 1) { wiz.programId = null; wiz.step = 2; route(); $('.variant-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
+      wiz.programId = card.programs[0]?.id || null; wiz.step = 3; route(); scrollTo({ top: 0, behavior: 'smooth' });
       break;
     }
-    case 'wiz-prog': wiz.programId = el.dataset.id; wiz.step = 2; route(); scrollTo({ top: 0, behavior: 'smooth' }); break;
-    case 'wiz-class': wiz.sinif = Number(el.dataset.n); wiz.step = 3; route(); break;
+    case 'wiz-prog': wiz.programId = el.dataset.id; wiz.step = 3; route(); scrollTo({ top: 0, behavior: 'smooth' }); break;
+    case 'wiz-class': wiz.sinif = Number(el.dataset.n); wiz.step = 4; route(); break;
     case 'wiz-term': applySetup(el.dataset.donem); break;
     case 'add-elective': {
       const prog = catalog?.programs.find((x) => x.id === sem.programId);
