@@ -1,0 +1,90 @@
+import { DEFAULTS } from './rules.js';
+
+const KEY = 'gano.v1';
+
+export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
+
+function emptyState() {
+  const id = uid();
+  return {
+    version: 1,
+    settings: { ...DEFAULTS },
+    semesters: [{ id, name: '2026-2027 Güz', startDate: '2026-09-21', courses: [] }],
+    activeSemester: id,
+  };
+}
+
+function normalize(s) {
+  if (!s || !Array.isArray(s.semesters) || !s.semesters.length) throw new Error('geçersiz dosya');
+  s.settings = { ...DEFAULTS, ...(s.settings || {}) };
+  s.semesters.forEach((sem) => {
+    sem.id = sem.id || uid();
+    sem.courses = (sem.courses || []).map((c) => ({ absences: [], slots: [], ...c, id: c.id || uid() }));
+  });
+  if (!s.semesters.some((x) => x.id === s.activeSemester)) s.activeSemester = s.semesters[s.semesters.length - 1].id;
+  return s;
+}
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? normalize(JSON.parse(raw)) : emptyState();
+  } catch {
+    return emptyState();
+  }
+}
+
+export function save(state) {
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+
+export function exportJson(state) {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `gano-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function importJson(text) {
+  return normalize(JSON.parse(text));
+}
+
+/** Arayüzü denemek için örnek veriler (gerçek ders bilgisi değildir). */
+export function sampleData() {
+  const s1 = uid();
+  const s2 = uid();
+  const c = (o) => ({ id: uid(), absences: [], slots: [], midterm: null, final: null, makeup: null, letter: '', ...o });
+  return {
+    version: 1,
+    settings: { ...DEFAULTS },
+    activeSemester: s2,
+    semesters: [
+      {
+        id: s1, name: '2025-2026 Bahar', startDate: '2026-02-16',
+        courses: [
+          c({ code: 'MAT1002', name: 'Matematik II', instructor: 'Örnek Hoca 1', theory: 4, practice: 0, credit: 4, ects: 6, letter: 'BB' }),
+          c({ code: 'FIZ1002', name: 'Fizik II', instructor: 'Örnek Hoca 2', theory: 3, practice: 2, credit: 4, ects: 5, letter: 'CB' }),
+          c({ code: 'TDL1002', name: 'Türk Dili II', instructor: 'Örnek Hoca 3', theory: 2, practice: 0, credit: 2, ects: 2, letter: 'AA' }),
+        ],
+      },
+      {
+        id: s2, name: '2026-2027 Güz', startDate: '2026-09-21',
+        courses: [
+          c({ code: 'BIL2001', name: 'Veri Yapıları', instructor: 'Örnek Hoca 4', room: 'D-201', theory: 3, practice: 2, credit: 4, ects: 6, midterm: 72, final: 80,
+            slots: [{ day: 0, start: '09:30', end: '12:20' }, { day: 2, start: '13:30', end: '15:20' }],
+            absences: [{ id: uid(), date: '2026-10-05', hours: 3, note: '' }, { id: uid(), date: '2026-11-09', hours: 2, note: 'rapor' }] }),
+          c({ code: 'MAT2001', name: 'Diferansiyel Denklemler', instructor: 'Örnek Hoca 5', room: 'A-104', theory: 4, practice: 0, credit: 4, ects: 5, midterm: 45, final: 52,
+            slots: [{ day: 1, start: '08:30', end: '12:20' }],
+            absences: [{ id: uid(), date: '2026-09-29', hours: 4, note: '' }, { id: uid(), date: '2026-10-20', hours: 4, note: '' }, { id: uid(), date: '2026-11-17', hours: 4, note: '' }] }),
+          c({ code: 'ELK2003', name: 'Devre Analizi', instructor: 'Örnek Hoca 6', room: 'Lab-3', theory: 2, practice: 2, credit: 3, ects: 5, kind: 'practice', midterm: 60,
+            slots: [{ day: 3, start: '13:30', end: '17:20' }],
+            absences: [{ id: uid(), date: '2026-10-08', hours: 4, note: '' }] }),
+          c({ code: 'ING2001', name: 'Mesleki İngilizce', instructor: 'Örnek Hoca 7', room: 'B-12', theory: 2, practice: 0, credit: 2, ects: 3, elective: true, midterm: 88, final: 92,
+            slots: [{ day: 4, start: '10:30', end: '12:20' }] }),
+        ],
+      },
+    ],
+  };
+}

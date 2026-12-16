@@ -1,1 +1,57 @@
-# gano
+# GANO · KTÜN Öğrenci Takip
+
+Konya Teknik Üniversitesi öğrencileri için not, GANO, harf notu, devamsızlık ve ders programı takip sitesi.
+Kurulum ya da sunucu gerektirmez; her tarayıcıda (Chrome, Safari, Firefox, Edge) çalışır ve telefona uygulama gibi eklenebilir (PWA).
+
+## Özellikler
+
+- **Derslerim:** ders kodu, adı, öğretim üyesi, e-posta, derslik, teorik + uygulama saati, kredi, AKTS, seçmeli/zorunlu, ders saatleri
+- **Notlar:** yarıyıl içi, final ve bütünleme girişi; başarı puanı, harf notu, geçti/şartlı/kaldı durumu; YANO ve GANO (AKTS ağırlıklı, tekrar edilen dersin son notu sayılır)
+- **Devamsızlık:** ders başına kalan hak, sınır çizgili animasyonlu çubuk, 14 haftalık animasyonlu çizelge, tarihli kayıtlar
+- **Program:** haftalık ders programı
+- **Hesapla:** "finalden kaç almalıyım?" hesaplayıcısı ve harf notu tablosu
+- **Ayarlar:** harf notu tablosu seçimi, ağırlıklar, sınırlar, dönem yönetimi, JSON yedek alma/yükleme
+- Çevrimdışı çalışır, karanlık modu destekler, "hareketi azalt" tercihinde animasyonları kapatır
+
+Veriler yalnızca kullanıcının kendi tarayıcısında (localStorage) saklanır; hiçbir sunucuya gönderilmez.
+
+## Uygulanan kurallar
+
+Kaynak: KTÜN Önlisans ve Lisans Eğitim-Öğretim ve Sınav Yönetmeliği (RG 21.04.2019/30752) ve değişikliği (RG 10.07.2026/33306, 15. madde 2026-2027 başında yürürlükte).
+
+| Puan (2026-2027+) | Harf | Katsayı |
+|---|---|---|
+| 90–100 | AA | 4,00 |
+| 82–89 | BA | 3,50 |
+| 75–81 | BB | 3,00 |
+| 67–74 | CB | 2,50 |
+| 60–66 | CC | 2,00 |
+| 50–59 | DC | 1,50 |
+| 45–49 | DD | 1,00 |
+| 0–44 | FF | 0,00 |
+
+- DC ve DD şartlı geçer: YANO 2,50 ve üzeriyse başarılı sayılır.
+- Eski (2019) tablo da Ayarlar'dan seçilebilir: AA 82, BA 74, BB 65, CB 58, CC 50, DC 40, DD 35, FD 25 alt sınırlarıyla.
+- Başarı notu: yarıyıl içi %40 + final/bütünleme %60. Final/bütünlemeden 35 altı FF.
+- Devamsızlık sınırı: teorik %30, uygulamalı %20 (14 hafta).
+- Ondalıklı başarı puanı en yakın tam sayıya yuvarlanarak harfe çevrilir (varsayım; Ayarlar'dan değiştirilemez, gerekirse `js/rules.js` içindeki `letterFor`).
+
+## Yerelde çalıştırma
+
+```bash
+npx http-server -p 8080 .
+# http://localhost:8080
+node --test tests/   # kural testleri
+```
+
+## Yayınlama (ücretsiz)
+
+Derleme adımı yoktur; depo kökü olduğu gibi yayınlanır.
+
+- **Netlify / Vercel / Cloudflare Pages:** depoyu bağla, build komutu boş, yayın klasörü `/`.
+- **GitHub Pages:** Settings → Pages → "Deploy from a branch" → `main` / `(root)`. Özel (private) depolarda GitHub Pages ücretli plan ister; depoyu herkese açık yap ya da Netlify/Vercel kullan.
+
+## Telefona ekleme
+
+- **Android (Chrome):** menü → "Ana ekrana ekle" / "Uygulamayı yükle"
+- **iPhone (Safari):** Paylaş → "Ana Ekrana Ekle"
