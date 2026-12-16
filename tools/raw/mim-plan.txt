@@ -1,0 +1,120 @@
+3|0|MIM3010|Stüdyo-III (A+B+C)|4|4|6|8
+3|0|MIM3011|Yapı Elemanları (A+B+C)|2|4|4|6
+3|0|MIM3012|Yapı Malzemeleri|3|0|3|3
+3|0|MIM3013|Statik - Mukavemet|2|0|2|2
+3|0|MIM3014|Avrupa Mimarlık Tarihi|2|0|2|2
+3|0|MIM3015|İş Sağlığı ve Güvenliği-1|2|0|2|1
+3|0|MIM30..|Teknik Seçmeli Ders-1|2|0|2|4
+3|0|MIM30..|Teknik Seçmeli Ders-1|2|0|2|4
+3|1|MIM3510|Bilgisayar Destekli Mimari Tasarım-1|2|0|2|4
+3|1|MIM3511|Mimarlıkta İleri Görselleştirme Uygulamaları|2|0|2|4
+3|1|MIM3512|3D CAD Modelleme|2|0|2|4
+3|1|MIM3513|Mimarlıkta Form Araştırması|2|0|2|4
+3|1|MIM3514|Mimarlıkta Görsel Sunum Teknikleri|2|0|2|4
+3|1|MIM3515|Gönüllülük Çalışmaları|1|2|2|4
+3|1|MIM3516|Algoritmik Modelleme|2|0|2|4
+4|0|MIM4010|Stüdyo-IV (A+B+C)|4|4|6|8
+4|0|MIM4011|İnce Yapı Uygulamaları (A+B+C)|3|3|4.5|6
+4|0|MIM4012|Yapı Fiziği ve Çevre Kontrolü (A+B+C)|2|0|2|3
+4|0|MIM4013|Asya'dan Anadolu'ya Türk Mimarlık Tarihi|2|0|2|2
+4|0|MIM4014|Yapı Statiği|2|0|2|2
+4|0|MIM4015|İş Sağlığı ve Güvenliği-2|2|0|2|1
+4|0|MIM45..|Teknik Seçmeli Ders-2|2|0|2|4
+4|0|MIM45..|Teknik Seçmeli Ders-2|2|0|2|4
+4|1|MIM4510|Rhinoceros 3D ile Mimari Modelleme|2|0|2|4
+4|1|MIM4511|Bilgisayar Destekli Mimari Tasarım-2|2|0|2|4
+4|1|MIM4514|Kültür Konut ve Tasarım|2|0|2|4
+4|1|MIM4515|Mimari Eskiz ve Perspektif|2|0|2|4
+4|1|MIM4516|Mimari Tasarımda Oran Orantı ve Ölçek|2|0|2|4
+4|1|MIM4519|Mimarlıkta Konsept|2|0|2|4
+4|1|MIM4520|Kullanıcı Deneyimi Tasarım ve Araştırmaları|2|0|2|4
+5|0|MIM5010|Stüdyo-V (A+B+C)|4|4|6|8
+5|0|MIM5011|Yapı Uygulamaları (A+B+C)|4|4|6|7
+5|0|MIM5012|Beylikler ve Osmanlı Dönemi Mimarlık Tarihi|2|0|2|2
+5|0|MIM5013|Betonarme ve Çelik Yapılar|2|0|2|2
+5|0|MIM5014|Staj-I Şantiye|0|0|0|3
+5|0|MIM50..|Teknik Seçmeli Ders-3|2|0|2|4
+5|0|MIM50..|Teknik Seçmeli Ders-3|2|0|2|4
+5|1|MIM5510|Çağdaş Yapı Malzemeleri|2|0|2|4
+5|1|MIM5511|Ekolojik Tasarım|2|0|2|4
+5|1|MIM5512|Engelliler İçin Bina ve Çevre Tasarımı|2|0|2|4
+5|1|MIM5513||2|0|2|4
+5|1|MIM5514|Kültürel Miras Belgeleme Teknikleri|2|0|2|4
+5|1|MIM5515|Mimari Tasarım-Yer-Kimlik İlişkisi|2|0|2|4
+5|1|MIM5517|Sinema ve Mekan|2|0|2|4
+5|1|MIM5519|Ergonomi ve Tasarımda İnsan Faktörleri|2|0|2|4
+5|1|MIM5520|Mimarlıkta Tasarım ve Sanat|2|0|2|4
+5|1|MIM5521||2|0|2|4
+6|0|MIM6010|Stüdyo-VI (A+B+C)|4|4|6|8
+6|0|MIM6011|Şehircilik ve İmar Hukuku|2|2|3|4
+6|0|MIM6012||2|0|2|3
+6|0|MIM6013|20. Yüzyıl Modern Mimarlık Tarihi|2|0|2|3
+6|0|MIM60..|Teknik Seçmeli Ders-4|2|0|2|4
+6|0|MIM60..|Teknik Seçmeli Ders-4|2|0|2|4
+6|0|MIM60..|Teknik Seçmeli Ders-4|2|0|2|4
+6|1|MIM6510|Mimarlık ve Ahşap Malzeme|2|0|2|4
+6|1|MIM6511|İleri Yapım Sistemleri|2|0|2|4
+6|1|MIM6512|Tarihi Çevrede Yeni Yapılaşma Koşulları|2|0|2|4
+6|1|MIM6513|Mimaride Güneş Enerjisi|2|0|2|4
+6|1|MIM6514|Mimari Tasarıma Analojik Yaklaşım|2|0|2|4
+6|1|MIM6515|Peyzaj Mimarlığı|2|0|2|4
+6|1|MIM6516|Üniversite Kampüslerinde Planlama İlkeleri|2|0|2|4
+6|1|MIM6518|Yapılarda Güncel Malzeme Kullanımı|2|0|2|4
+6|1|MIM6519|Mimarlıkta Temsil ve Sunum|2|0|2|4
+6|1|MIM6520|Renk Düzenleri|2|0|2|4
+6|1|MIM6521|Tasarım Yönetimi|2|0|2|4
+6|1|MIM6522|Kariyer Planlama|2|0|2|4
+6|1|MIM6523|Rölöve Uygulama Teknikleri|2|0|2|4
+7|0|MIM7010|Stüdyo-VII (A+B+C)|4|4|6|8
+7|0|MIM7011||2|2|3|5
+7|0|MIM7012|Yapı Keşif ve Meslek Pratiği Bilgisi|2|0|2|2
+7|0|MIM7013|Staj-II Büro|0|0|0|3
+7|0|MIM70..|Teknik Seçmeli Ders-5|2|0|2|4
+7|0|MIM70..|Teknik Seçmeli Ders-5|2|0|2|4
+7|0|MIM70..|Teknik Seçmeli Ders-5|2|0|2|4
+7|1|MIM7511|Cumhuriyet Dönemi Türk Mimarlığı|2|0|2|4
+7|1|MIM7512|Isıtma ve Sıhhi Tesisat|2|0|2|4
+7|1|MIM7515|Mesleki Yabancı Dil (İng.)|2|0|2|4
+7|1|MIM7516|Peyzaj Mimarlık Tarihi|2|0|2|4
+7|1|MIM7517|Mimarlıkta Uygulama Hataları|2|0|2|4
+7|1|MIM7518|Modern Koruma Kuramları|2|0|2|4
+7|1|MIM7520|Tiyatro Sahnesinde Mimarlık|2|0|2|4
+7|1|MIM7522|Yapılarda Gürültü Kontrolü|2|0|2|4
+7|1|MIM7523||2|0|2|4
+7|1|MIM7524|Mimaride Semantik|2|0|2|4
+7|1|MIM7525|Tarihi Yapılarda Yeniden İşlevlendirme|2|0|2|4
+7|1|MIM7526|Mimarlık ve Postmodern Tüketim Kültürü|2|0|2|4
+8|0|MIM8010||4|4|6|15
+8|0|MIM8011|Yapım Yönetim Ekonomisi|2|0|2|3
+8|0|MIM80..|Teknik Seçmeli Ders-6|2|0|2|4
+8|0|MIM80..|Teknik Seçmeli Ders-6|2|0|2|4
+8|0|MIM80..|Teknik Seçmeli Ders-6|2|0|2|4
+8|1|MIM8510|Enerji ve Mimarlık|2|0|2|4
+8|1|MIM8514||2|0|2|4
+8|1|MIM8515||2|0|2|4
+8|1|MIM8516|Mimar Sinan ve Mimarlığı|2|0|2|4
+8|1|MIM8517|Moda, Trendler ve Mimari|2|0|2|4
+8|1|MIM8518|Prefabrike Yapı Tasarımı|2|0|2|4
+8|1|MIM8519|Şantiye Yönetimi|2|0|2|4
+8|1|MIM8520|Şehirsel Mimari ve Mekan|2|0|2|4
+8|1|MIM8521|Tarihi Yapılarda Onarım Teknikleri|2|0|2|4
+8|1|MIM8522|Yapım Sistemlerinde Deprem Davranışları|2|0|2|4
+8|1|MIM8523|Çocuk Kütüphaneleri|2|0|2|4
+8|1|MIM8524|Yapay Zeka ve Nesnelerin İnterneti|2|0|2|4
+8|1|MIM8525|Endüstriyel Mekanlar|2|0|2|4
+8|1|MIM8526|Çağdaş Müze Tasarımı|2|0|2|4
+8|1|MIM8527|Tarihi Su Yapıları|2|0|2|4
+1|0|MIM1010|Stüdyo-I ve Mimari Kavramlar (A+B+C)|4|4|6|8
+1|0|MIM1011|Mimari Anlatım Teknikleri (A+B+C)|2|2|3|4
+1|0|MIM1012|Temel Tasarım (A+B+C)|4|4|6|8
+1|0|TDL1013|Türk Dili-I|2|0|2|2
+1|0|ATA1014|Atatürk İlkeleri ve İnkılap Tarihi-I|2|0|2|2
+1|0|YDL1015|Yabancı Dil-I|3|0|3|3
+1|0|MAT1016|Mimarlar İçin Matematik|3|0|3|3
+2|0|MIM2010|Stüdyo-II ve İleri Anlatım Teknikleri (A+B+C)|4|4|6|10
+2|0|MIM2011|Yapı Bilgisi (A+B+C)|2|4|4|6
+2|0|MIM2012|Mimarlık Tarihine Giriş|2|0|2|3
+2|0|TDL2013|Türk Dili-II|2|0|2|2
+2|0|ATA2014|Atatürk İlkeleri ve İnkılap Tarihi-II|2|0|2|2
+2|0|YDL2015|Yabancı Dil-II|3|0|3|3
+2|0|MIM2016|Maket Yapım Teknikleri|2|2|3|4

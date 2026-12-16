@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GANO · KTÜN Öğrenci Takip</title>
+  <meta name="claude:search" content="Üniversite öğrencileri için not, GANO ve harf notu hesaplama, devamsızlık takibi, haftalık ders programı, sınav takvimi ve transkript sayfası. Öğrenci derslerini, hocalarını ve notlarını girer; ortalama ve devamsızlık hakları animasyonlu kartlar ve grafiklerle gösterilir. Öğrenci bilgi sistemi (OBS) benzeri pastel renkli, düzenli bir arayüz. Bölüm, sınıf ve dönem seçilince KTÜN öğretim planındaki dersler kredi ve AKTS ile gelir; iki vize ve final girilerek geçmek için gereken final puanı görülür.">
+  <meta name="description" content="Konya Teknik Üniversitesi öğrencileri için not, GANO, harf notu, devamsızlık ve ders programı takibi.">
+  <meta name="theme-color" content="#1e2a44">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GANO">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">
+        <img src="icons/icon.svg" alt="" width="36" height="36">
+        <div>
+          <strong>GANO</strong>
+          <small>KTÜN Öğrenci Paneli</small>
+        </div>
+      </div>
+      <label class="sem-select">
+        <span>Dönem</span>
+        <select id="semesterSelect" aria-label="Dönem seç"></select>
+      </label>
+      <nav class="tabs" id="tabs" aria-label="Bölümler">
+        <a href="#ozet" data-view="ozet"><span aria-hidden="true">🏠</span>Ana sayfa</a>
+        <a href="#notlar" data-view="notlar"><span aria-hidden="true">📚</span>Derslerim</a>
+        <a href="#program" data-view="program"><span aria-hidden="true">🗓️</span>Ders programı</a>
+        <a href="#devamsizlik" data-view="devamsizlik"><span aria-hidden="true">📅</span>Devamsızlık</a>
+        <a href="#sinif" data-view="sinif"><span aria-hidden="true">👥</span>Sınıf ortalaması</a>
+        <a href="#diger" data-view="diger"><span aria-hidden="true">☰</span>Diğer</a>
+      </nav>
+    </aside>
+
+    <div class="main-wrap">
+      <main id="view" tabindex="-1"></main>
+      <footer class="foot">
+        Veriler yalnızca bu cihazda, tarayıcınızda saklanır. Resmî notlarınız için üniversitenin öğrenci bilgi sistemini (OBS) esas alın.
+      </footer>
+    </div>
+  </div>
+
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
