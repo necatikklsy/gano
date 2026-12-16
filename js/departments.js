@@ -65,7 +65,7 @@ export function iconFor(name) {
 }
 
 // KTÜN sitesinde ders listesi bulunamayan bölümler.
-// Seçilebilirler; dersler elle eklenir.
+// Seçilebilirler; dersleri öğrenci "Ders ekle" alanından ekler.
 // (Endüstri Ürünleri Tasarımı'nın "Bölüm Dersleri" sayfasında 2026-12-16 itibarıyla ders yok.)
 export const MISSING = [
   { faculty: 'Mimarlık ve Tasarım Fakültesi', name: 'Endüstri Ürünleri Tasarımı' },

@@ -4,7 +4,7 @@
   --navy: #2c3d66;
   --navy-2: #4a5f96;
   --accent: #e9b949;
-  --bg: #f4f5f9;
+  --bg: #f6f4fb;
   --card: #ffffff;
   --text: #1f2937;
   --muted: #687389;
@@ -631,3 +631,88 @@ a.choice { color: var(--pi); }
   .big-choices { grid-template-columns: 1fr 1fr; }
   .choice { min-height: 120px; padding: 14px; }
 }
+
+/* =========================================================
+   Sürüm 3: sade adımlar, ders ekleme, sınıf ortalaması, daha çok hareket
+   ========================================================= */
+body { background: radial-gradient(1200px 600px at 100% -10%, color-mix(in srgb, var(--lav) 70%, transparent), transparent 60%), radial-gradient(900px 500px at -10% 110%, color-mix(in srgb, var(--mint) 60%, transparent), transparent 60%), var(--bg); background-attachment: fixed; }
+.card { transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.gcard:hover, .scard:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(30,42,68,.05), 0 16px 34px rgba(30,42,68,.10); }
+button, .btn { transition: transform .15s var(--ease), filter .2s, background .2s, box-shadow .2s; }
+button:hover { box-shadow: 0 6px 16px rgba(30,42,68,.12); }
+.notice { animation: rise .45s var(--ease) both; }
+.notice.warn { background: var(--peach); color: var(--peach-ink); }
+
+/* adımlar */
+.steps li[role="button"] { cursor: pointer; }
+.steps li small { font-weight: 600; opacity: .7; font-size: .7rem; }
+.steps li.on { animation: pulseStep 2.4s ease-in-out infinite; }
+@keyframes pulseStep { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lav) 80%, transparent); } }
+.pickchip { background: var(--card); color: var(--text); border: 1px solid var(--line); font-weight: 600; cursor: pointer; }
+.pickchip:hover { background: var(--lav); color: var(--lav-ink); }
+.crumbs { align-items: center; }
+.wiz-body { animation: stepIn .45s var(--ease) both; }
+@keyframes stepIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.choice.sel { outline: 3px solid var(--pi); outline-offset: 2px; }
+.choice .swap { margin-top: 4px; font-size: .75rem; background: rgba(255,255,255,.6); padding: 3px 8px; border-radius: 999px; }
+.me-card { max-width: 620px; }
+.back { font-weight: 700; }
+
+/* katlanan kutular */
+details.fold > summary, details.more > summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+details.fold > summary::before, details.more > summary::before { content: "▸"; transition: transform .2s var(--ease); color: var(--muted); }
+details[open].fold > summary::before, details[open].more > summary::before { transform: rotate(90deg); }
+details.fold[open] > *:not(summary), details.more[open] > *:not(summary) { animation: rise .35s var(--ease) both; }
+details.more { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+
+/* ders kartı araçları */
+.gtools { display: flex; gap: 4px; flex: 0 0 auto; }
+.gtools .icon { padding: 4px 8px; font-size: .9rem; opacity: .75; }
+.gtools .icon:hover { opacity: 1; background: var(--pb, var(--bg)); }
+.chip.tiny { font-size: .68rem; padding: 1px 7px; background: var(--pb, var(--bg)); color: var(--pi, var(--muted)); border-color: transparent; font-weight: 700; vertical-align: 2px; }
+
+/* ders ekle */
+.addbox { border: 2px dashed color-mix(in srgb, var(--navy-2) 25%, var(--line)); background: color-mix(in srgb, var(--card) 85%, var(--lav)); }
+.addbox .big-choices, .addmenu .big-choices { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.addbox .choice, .addmenu .choice { min-height: 110px; }
+.addmenu { display: flex; flex-direction: column; gap: 12px; }
+.plan-form input[type=search] { width: 100%; margin-top: 10px; }
+.plan-row { animation: rise .35s var(--ease) both; animation-delay: calc(var(--i, 0) * 25ms); }
+dialog[open] { animation: pop .35s var(--ease) both; }
+
+/* sınıf ortalaması */
+.scard { position: relative; overflow: hidden; padding-top: 20px; }
+.scard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--pb, var(--sky)); }
+.scard .gh { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.scard .code { font-size: .74rem; font-weight: 800; letter-spacing: .06em; color: var(--pi); background: var(--pb); padding: 2px 8px; border-radius: 6px; }
+.scard h3 { margin: 6px 0 2px; font-size: 1.05rem; }
+.scard .meta { color: var(--muted); font-size: .82rem; }
+.scard .ppl { color: var(--pi); font-size: 1rem; }
+.sboxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.sbox { background: var(--pb); color: var(--pi); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; animation: rise .5s var(--ease) both; animation-delay: calc(var(--i) * 80ms + 120ms); }
+.sbox .lbl { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .8; }
+.sbox b { font-size: 1.5rem; line-height: 1.1; }
+.sbox small { font-size: .72rem; opacity: .85; }
+.sbox .up { color: var(--ok); font-weight: 700; opacity: 1; }
+.sbox .down { color: var(--over); font-weight: 700; opacity: 1; }
+.sbox .eq { font-weight: 700; opacity: 1; }
+.ruler { position: relative; height: 10px; margin: 16px 6px 4px; border-radius: 999px; background: linear-gradient(90deg, var(--rose), var(--butter), var(--mint)); }
+.ruler span { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); transition: left 1.1s var(--ease); }
+.ruler .avg { width: 14px; height: 14px; background: var(--ink); transform: translate(-50%, -50%) rotate(45deg); border-radius: 3px; }
+.ruler .mine { width: 18px; height: 18px; border-radius: 50%; background: var(--pi); border: 3px solid var(--card); box-shadow: 0 2px 6px rgba(0,0,0,.2); animation: beat 1.6s ease-in-out 1.2s 2; }
+.ruler-l { display: flex; justify-content: space-between; }
+.hist { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; align-items: end; height: 90px; margin-top: 12px; }
+.hb { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; }
+.hb i { display: block; width: 100%; height: 0; min-height: 2px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--pi) 35%, var(--pb)); transition: height .9s var(--ease); transition-delay: calc(var(--i) * 50ms); }
+.hb.me i { background: var(--pi); }
+.hb small { font-size: .6rem; color: var(--muted); }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: .8rem; font-weight: 700; color: var(--pi); flex: 0 0 auto; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch span { width: 40px; height: 22px; border-radius: 999px; background: var(--line); position: relative; transition: background .25s; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .3s var(--ease); }
+.switch input:checked + span { background: var(--pi); }
+.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:focus-visible + span { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+.switch input:disabled + span { opacity: .5; }
+.switch em { font-style: normal; }
+@media (max-width: 560px) { .sboxes { grid-template-columns: 1fr 1fr 1fr; } .sbox b { font-size: 1.15rem; } .switch em { display: none; } }

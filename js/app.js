@@ -3,7 +3,8 @@ import {
   midtermAverage, letterRanges,
 } from './rules.js';
 import { PASTELS, departmentCards, classCount } from './departments.js';
-import { load, save, uid, exportJson, importJson, sampleData } from './store.js';
+import { load, save, uid, exportJson, importJson, sampleData, termOf } from './store.js';
+import { initShare, renderShare, shareAfterSave, toggleShare } from './share.js';
 import { ACADEMIC_EVENTS, ACADEMIC_KINDS, ACADEMIC_SOURCE, ACADEMIC_YEAR, academicOn, academicUpcoming } from './academic.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -33,6 +34,7 @@ const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(',',
 
 function persist(msg) {
   save(state);
+  shareAfterSave();
   if (msg) toast(msg);
 }
 
@@ -96,6 +98,8 @@ function animateIn(root) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     root.querySelectorAll('[data-width]').forEach((el) => { el.style.width = el.dataset.width; });
     root.querySelectorAll('[data-offset]').forEach((el) => { el.style.strokeDashoffset = el.dataset.offset; });
+    root.querySelectorAll('[data-height]').forEach((el) => { el.style.height = el.dataset.height; });
+    root.querySelectorAll('[data-left]').forEach((el) => { el.style.left = `${Math.max(0, Math.min(100, num(el.dataset.left)))}%`; });
     root.querySelectorAll('.trend, .dist').forEach((el) => el.classList.add('go'));
     root.querySelectorAll('[data-count]').forEach((el) => countUp(el, num(el.dataset.count), Number(el.dataset.dec ?? 2)));
   }));
@@ -103,12 +107,12 @@ function animateIn(root) {
 
 
 /** Tarayıcının confirm/prompt pencereleri yerine sayfa içi onay penceresi. */
-function ask(message, defaultValue) {
+function ask(message, defaultValue, okText) {
   const withInput = defaultValue !== undefined;
   dialog.innerHTML = `<form method="dialog" id="askForm">
     <p style="margin:0;font-weight:600">${esc(message)}</p>
     ${withInput ? `<input name="v" value="${esc(defaultValue)}" required>` : ''}
-    <div class="actions"><button type="button" class="ghost" data-close>Vazgeç</button><button type="submit" class="${withInput ? '' : 'danger'}">${withInput ? 'Kaydet' : 'Evet, sil'}</button></div>
+    <div class="actions"><button type="button" class="ghost" data-close>Vazgeç</button><button type="submit" class="${withInput || okText ? '' : 'danger'}">${okText || (withInput ? 'Kaydet' : 'Evet, sil')}</button></div>
   </form>`;
   return new Promise((resolve) => {
     const form = $('#askForm', dialog);
@@ -125,7 +129,7 @@ function ask(message, defaultValue) {
 }
 
 /* ---------------- yönlendirme ---------------- */
-const VIEWS = { diger: renderMore, kurulum: renderSetup, ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
+const VIEWS = { sinif: () => renderShare(), diger: renderMore, kurulum: renderSetup, ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
 
 function route() {
   const fresh = isFresh();
@@ -133,7 +137,7 @@ function route() {
   if (fresh && name !== 'kurulum') name = 'kurulum';
   document.body.classList.toggle('onboarding', fresh);
   const fn = VIEWS[name] || renderSummary;
-  const tab = !VIEWS[name] ? 'ozet' : ['dersler', 'transkript', 'hesap', 'kurulum', 'ayarlar'].includes(name) ? 'diger' : name;
+  const tab = !VIEWS[name] ? 'ozet' : ['dersler', 'transkript', 'hesap', 'kurulum', 'ayarlar', 'takvim'].includes(name) ? 'diger' : name;
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.view === tab));
   renderSemesterSelect();
   view.classList.remove('view-enter');
@@ -220,7 +224,7 @@ function renderSummary() {
     </tr>`;
   }).join('');
 
-  return `${hero}${kpis}
+  return `${hero}${dupNotice()}${kpis}
   <div class="home-grid">
     <div class="card reveal" style="--i:2">
       <div class="card-h"><h2>Bu dönemki derslerim</h2><a class="small" href="#notlar">Not gir →</a></div>
@@ -243,10 +247,11 @@ function renderSummary() {
 /* ---------------- Diğer ---------------- */
 function renderMore() {
   const items = [
-    ['#dersler', '📚', 'Ders bilgileri', 'Kod, kredi, hoca, derslik; elle ders ekleme', 'sky'],
+    ['#takvim', '⏰', 'Takvim', 'Akademik takvim, sınav ve ödevlerin', 'rose'],
+    ['#dersler', '📇', 'Ders kartları', 'Kod, kredi, hoca, derslik bilgileri', 'sky'],
     ['#transkript', '📄', 'Transkript ve grafikler', 'Tüm dönemler, ortalama gidişatı, yazdırma', 'lav'],
     ['#hesap', '🧮', 'Not hesaplayıcı', 'Finalden kaç almalıyım?', 'mint'],
-    ['#kurulum', '🏫', 'Bölüm / dönem değiştir', 'Yeni dönem ekle ya da bölümünü değiştir', 'peach'],
+    ['#kurulum', '🏫', 'Bölüm / sınıf / dönem', 'Seçimini değiştir ya da yeni döneme geç', 'peach'],
     ['#ayarlar', '⚙️', 'Ayarlar', 'Profil, kurallar, yedekleme', 'butter'],
   ];
   return `${pageHead('Menü', 'Diğer', '')}<div class="big-choices">${items.map(([h, e, t, d, c], i) => `<a class="choice" href="${h}" style="--i:${i};--pb:var(--${c});--pi:var(--${c}-ink);text-decoration:none"><span class="emo">${e}</span><b>${t}</b><small>${d}</small></a>`).join('')}</div>`;
@@ -576,34 +581,45 @@ function courseForm(c = {}) {
       <input type="time" name="end" value="${esc(s.end || '10:20')}" step="300">
       <button type="button" class="icon" data-remove-slot>✕</button>
     </div>`;
+  const fromPlan = c.source && catalog?.programs.find((p) => p.id === c.source)?.courses.find((x) => x.c === c.code);
   return `<form method="dialog" id="courseForm">
-    <h2>${c.id ? 'Dersi düzenle' : 'Yeni ders'}</h2>
+    <h2>${c.id ? '✏️ Dersi düzenle' : '✍️ Elle ders ekle'}</h2>
+    ${fromPlan ? `<p class="small muted" style="margin:0">KTÜN planındaki değer: ${fromPlan.t ?? 0}+${fromPlan.u ?? 0} saat · ${fromPlan.k ?? '—'} kredi · ${fromPlan.a} AKTS. Farklıysa değiştir; yalnızca senin kaydında değişir.</p>` : ''}
     <div class="form-grid">
-      <label class="field">Ders kodu<input name="code" value="${esc(c.code)}" placeholder="ör. BIL1001"></label>
-      <label class="field wide">Ders adı<input name="name" required value="${esc(c.name)}" placeholder="ör. Algoritma ve Programlama"></label>
-      <label class="field wide">Öğretim üyesi<input name="instructor" value="${esc(c.instructor)}" placeholder="ör. Dr. Öğr. Üyesi ..."></label>
-      <label class="field">E-posta<input type="email" name="email" value="${esc(c.email)}"></label>
-      <label class="field">Derslik<input name="room" value="${esc(c.room)}" placeholder="ör. D-204"></label>
-      <label class="field">Teorik (saat/hafta)<input type="number" min="0" name="theory" value="${esc(c.theory ?? 3)}"></label>
-      <label class="field">Uygulama (saat/hafta)<input type="number" min="0" name="practice" value="${esc(c.practice ?? 0)}"></label>
-      <label class="field">Kredi<input type="number" min="0" step="0.5" name="credit" value="${esc(c.credit ?? '')}"></label>
-      <label class="field">AKTS<input type="number" min="0" step="0.5" name="ects" required value="${esc(c.ects ?? 5)}"></label>
-      <label class="field">Devam türü
+      <label class="field wide">Ders adı<input name="name" required value="${esc(c.name)}" placeholder="ör. Yapı Statiği"></label>
+      <label class="field wide">Öğretim üyesi (hoca)<input name="instructor" value="${esc(c.instructor)}" placeholder="ör. Dr. Öğr. Üyesi ..."></label>
+      <label class="field">Kredi<input inputmode="decimal" name="credit" value="${esc(c.credit ?? '')}" placeholder="ör. 3"></label>
+      <label class="field">AKTS<input inputmode="decimal" name="ects" required value="${esc(c.ects ?? 5)}"></label>
+      <label class="field">Teorik saat / hafta<input type="number" min="0" name="theory" value="${esc(c.theory ?? 3)}"></label>
+      <label class="field">Uygulama saat / hafta<input type="number" min="0" name="practice" value="${esc(c.practice ?? 0)}"></label>
+      <label class="field">Devamsızlık sınırı
         <select name="kind">
-          <option value="theory" ${c.kind !== 'practice' ? 'selected' : ''}>Teorik (sınır %${state.settings.theoryLimit})</option>
-          <option value="practice" ${c.kind === 'practice' ? 'selected' : ''}>Uygulamalı (sınır %${state.settings.practiceLimit})</option>
+          <option value="theory" ${c.kind !== 'practice' ? 'selected' : ''}>Teorik ders · %${state.settings.theoryLimit}</option>
+          <option value="practice" ${c.kind === 'practice' ? 'selected' : ''}>Uygulamalı ders · %${state.settings.practiceLimit}</option>
         </select>
       </label>
-      <label class="field">Seçmeli mi?
-        <select name="elective"><option value="">Zorunlu</option><option value="1" ${c.elective ? 'selected' : ''}>Seçmeli</option></select>
+      <label class="field">Bu ders
+        <select name="extra">
+          <option value="" ${!c.extra ? 'selected' : ''}>Bu dönemin dersi</option>
+          <option value="alttan" ${c.extra === 'alttan' ? 'selected' : ''}>Alttan / üstten</option>
+          <option value="secmeli" ${c.extra === 'secmeli' || (!c.extra && c.elective) ? 'selected' : ''}>Seçmeli</option>
+          ${c.extra === 'elle' ? '<option value="elle" selected>Elle eklendi</option>' : ''}
+        </select>
       </label>
-      <label class="field">Renk<input type="color" name="color" value="${esc(c.color || courseColor(c.id ? c : { id: 'x' }))}"></label>
-      <label class="field wide">Not<textarea name="notes" rows="2">${esc(c.notes)}</textarea></label>
     </div>
-    <div>
-      <div class="row spread"><b>Ders saatleri</b><button type="button" class="ghost" data-add-slot>+ Saat ekle</button></div>
-      <div id="slots">${slots.map(slotRow).join('')}</div>
-    </div>
+    <details class="more"><summary>Diğer bilgiler <span class="small muted">(kod, derslik, e-posta, renk, ders saatleri) · ${OPT}</span></summary>
+      <div class="form-grid" style="margin-top:10px">
+        <label class="field">Ders kodu<input name="code" value="${esc(c.code)}" placeholder="ör. MIM2001"></label>
+        <label class="field">Derslik<input name="room" value="${esc(c.room)}" placeholder="ör. D-204"></label>
+        <label class="field">Hocanın e-postası<input type="email" name="email" value="${esc(c.email)}"></label>
+        <label class="field">Renk<input type="color" name="color" value="${esc(c.color || courseColor(c.id ? c : { id: 'x' }))}"></label>
+        <label class="field wide">Not<textarea name="notes" rows="2">${esc(c.notes)}</textarea></label>
+      </div>
+      <div style="margin-top:10px">
+        <div class="row spread"><b>Ders saatleri</b><button type="button" class="ghost" data-add-slot>+ Saat ekle</button></div>
+        <div id="slots">${slots.map(slotRow).join('')}</div>
+      </div>
+    </details>
     <div class="actions">
       <button type="button" class="ghost" data-close>Vazgeç</button>
       <button type="submit" value="ok">Kaydet</button>
@@ -611,8 +627,8 @@ function courseForm(c = {}) {
   </form>`;
 }
 
-function openCourseDialog(course) {
-  dialog.innerHTML = courseForm(course || {});
+function openCourseDialog(course, preset = {}) {
+  dialog.innerHTML = courseForm(course || preset);
   const form = $('#courseForm', dialog);
   form.addEventListener('click', (e) => {
     if (e.target.matches('[data-close]')) dialog.close();
@@ -626,6 +642,7 @@ function openCourseDialog(course) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const fd = new FormData(form);
+    const extra = fd.get('extra') || (course?.id ? '' : 'elle');
     const data = {
       code: fd.get('code').trim(),
       name: fd.get('name').trim(),
@@ -637,23 +654,38 @@ function openCourseDialog(course) {
       credit: num(fd.get('credit')),
       ects: num(fd.get('ects')) || 0,
       kind: fd.get('kind'),
-      elective: !!fd.get('elective'),
+      extra,
+      elective: extra === 'secmeli' || (!!course?.elective && !extra),
       color: fd.get('color'),
       notes: fd.get('notes').trim(),
       slots: [...form.querySelectorAll('.slot')].map((s) => ({
         day: Number($('[name=day]', s).value), start: $('[name=start]', s).value, end: $('[name=end]', s).value,
       })),
     };
+    if (data.credit != null && Number.isNaN(data.credit)) data.credit = null;
     const sem = currentSemester();
     if (course?.id) Object.assign(course, data);
-    else sem.courses.push({ id: uid(), absences: [], midterm: null, final: null, makeup: null, letter: '', ...data });
+    else sem.courses.push({ id: uid(), absences: [], midterm: null, midterm2: null, final: null, makeup: null, letter: '', ...data });
     dialog.close();
-    persist(course?.id ? 'Ders güncellendi' : 'Ders eklendi');
+    persist(course?.id ? 'Ders güncellendi ✓' : 'Ders eklendi 🎉');
     route();
   });
   dialog.showModal();
 }
 
+/** "+ Ders ekle" düğmesi: üç seçenekli küçük pencere. */
+function openAddMenu() {
+  dialog.innerHTML = `<form method="dialog" class="addmenu"><h2>Hangi dersi ekleyeceksin?</h2>${addBox().replace(/<section[^>]*>|<\/section>|<div class="card-h">[\s\S]*?<\/div>/g, '')}<div class="actions"><button type="button" class="ghost" data-close>Vazgeç</button></div></form>`;
+  dialog.querySelector('form').addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]')) { dialog.close(); return; }
+    const b = e.target.closest('[data-action]');
+    if (!b) return;
+    e.preventDefault();
+    const mode = b.dataset.action.replace('add-', '');
+    if (mode === 'elle') openCourseDialog(null, { extra: 'elle' }); else openPlanDialog(mode);
+  });
+  dialog.showModal();
+}
 
 /* ---------------- KTÜN öğretim planından ders ekleme ---------------- */
 let catalog = null;
@@ -667,7 +699,11 @@ async function loadCatalog() {
 
 const yariyil = (sinif, donem) => (Number(sinif) - 1) * 2 + (donem === 'bahar' ? 2 : 1);
 
-async function openPlanDialog() {
+/**
+ * KTÜN planından ders seçme penceresi.
+ * mode: 'donem' (bu dönemin dersleri), 'alttan' (planın tüm dönemleri), 'secmeli' (seçmeli dersler)
+ */
+async function openPlanDialog(mode = 'donem') {
   const sem = currentSemester();
   dialog.innerHTML = '<form method="dialog" id="planForm"><p class="muted">Öğretim planları yükleniyor…</p></form>';
   dialog.showModal();
@@ -677,22 +713,24 @@ async function openPlanDialog() {
     return;
   }
   const prof = state.profile || {};
-  const progId = prof.programId && cat.programs.some((p) => p.id === prof.programId) ? prof.programId : cat.programs[0].id;
-  const donem = /bahar/i.test(sem.name) ? 'bahar' : 'guz';
-  const sinif = Math.min(Math.max(Number(prof.year) || 1, 1), 4);
+  const myProg = [sem.programId, prof.programId].find((id) => id && cat.programs.some((p) => p.id === id));
+  const progId = myProg || cat.programs[0].id;
+  const ys = sem.yariyil || yariyil(Math.min(Math.max(Number(prof.year) || 1, 1), 4), /bahar/i.test(sem.name) ? 'bahar' : 'guz');
   const faculties = [...new Set(cat.programs.map((p) => p.faculty))];
   const progLabel = (p) => `${p.program}${p.variant ? ` (${p.variant})` : ''}`;
+  const TITLES = { donem: '🏫 Bu dönemin dersleri', alttan: '🔁 Alttan / üstten ders ekle', secmeli: '🎯 Seçmeli ders ekle' };
+  const HINT = {
+    donem: `${ys}. yarıyılın dersleri`,
+    alttan: 'Daha önce alıp kaldığın ya da öne aldığın dersleri işaretle. Ders adı ya da koduyla arayabilirsin.',
+    secmeli: 'Bölümünün seçmeli dersleri. Bu dönemin seçmelileri en üstte.',
+  };
   dialog.innerHTML = `<form method="dialog" id="planForm" class="plan-form">
-    <h2>KTÜN öğretim planından ders ekle</h2>
-    <div class="form-grid">
-      <label class="field wide">Bölüm / program
-        <select name="program">${faculties.map((f) => `<optgroup label="${esc(f)}">${cat.programs.filter((p) => p.faculty === f).map((p) => `<option value="${p.id}" ${p.id === progId ? 'selected' : ''}>${esc(progLabel(p))}</option>`).join('')}</optgroup>`).join('')}</select>
-      </label>
-      <label class="field">Sınıf<select name="sinif">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === sinif ? 'selected' : ''}>${n}. sınıf</option>`).join('')}</select></label>
-      <label class="field">Dönem<select name="donem"><option value="guz" ${donem === 'guz' ? 'selected' : ''}>Güz</option><option value="bahar" ${donem === 'bahar' ? 'selected' : ''}>Bahar</option></select></label>
-      <label class="field wide">Başka dönemden ders ara (alttan / üstten)<input name="q" placeholder="Ders adı ya da kodu yaz"></label>
-    </div>
-    <div id="planInfo" class="small muted"></div>
+    <h2>${TITLES[mode]}</h2>
+    <p class="small muted" style="margin:0">${HINT[mode]}</p>
+    <input name="q" type="search" placeholder="🔎 Ders adı ya da kodu" aria-label="Ders ara">
+    <details class="more" ${myProg ? '' : 'open'}><summary class="small">Plan: <b id="planName"></b> <span class="muted">(değiştir)</span></summary>
+      <select name="program" style="margin-top:8px;width:100%">${faculties.map((f) => `<optgroup label="${esc(f)}">${cat.programs.filter((p) => p.faculty === f).map((p) => `<option value="${p.id}" ${p.id === progId ? 'selected' : ''}>${esc(progLabel(p))}</option>`).join('')}</optgroup>`).join('')}</select>
+    </details>
     <div id="planList" class="plan-list"></div>
     <div class="actions"><span id="planCount" class="small muted" style="margin-right:auto"></span><button type="button" class="ghost" data-close>Vazgeç</button><button type="submit">Seçilenleri ekle</button></div>
   </form>`;
@@ -703,75 +741,99 @@ async function openPlanDialog() {
   const row = (c, i) => {
     const on = picked.has(c.c);
     const have = already.has(c.c.toUpperCase());
-    return `<label class="plan-row reveal ${have ? 'have' : ''}" style="--i:${i}">
+    return `<label class="plan-row ${have ? 'have' : ''}" style="--i:${Math.min(i, 12)}">
       <input type="checkbox" data-code="${esc(c.c)}" ${on ? 'checked' : ''} ${have ? 'disabled' : ''}>
       <span class="pr-main"><b>${esc(c.n)}</b><span class="small muted">${esc(c.c)} · ${c.s}. yarıyıl · ${c.t ?? 0}+${c.u ?? 0} · ${c.k != null ? `${fmt(c.k, c.k % 1 ? 1 : 0)} kredi · ` : ''}${c.a} AKTS${c.h ? ` · ${esc(c.h.join(', '))}` : ''}</span></span>
       ${have ? '<span class="chip">Ekli</span>' : c.e ? '<span class="chip">Seçmeli</span>' : ''}
     </label>`;
   };
-  const draw = (resetPicks) => {
+  const group = (title, list, start) => (list.length ? `<h3 class="small">${title}</h3>${list.map((c, i) => row(c, start + i)).join('')}` : '');
+  const draw = () => {
     const p = current();
-    const ys = yariyil(form.sinif.value, form.donem.value);
+    $('#planName', form).textContent = progLabel(p);
     const q = form.q.value.trim().toLocaleLowerCase('tr-TR');
-    let list;
-    if (q) list = p.courses.filter((c) => c.n.toLocaleLowerCase('tr-TR').includes(q) || c.c.toLocaleLowerCase('tr-TR').includes(q)).slice(0, 40);
-    else list = p.courses.filter((c) => c.s === ys);
-    if (resetPicks) {
-      picked.clear();
-      if (!q) list.filter((c) => !c.e && !already.has(c.c.toUpperCase())).forEach((c) => picked.set(c.c, c));
+    const match = (c) => !q || c.n.toLocaleLowerCase('tr-TR').includes(q) || c.c.toLocaleLowerCase('tr-TR').includes(q);
+    let html = '';
+    if (mode === 'donem') {
+      const list = p.courses.filter((c) => c.s === ys && match(c));
+      html = group('Zorunlu dersler', list.filter((c) => !c.e), 0) + group('Seçmeli dersler', list.filter((c) => c.e), 50);
+    } else if (mode === 'secmeli') {
+      const el = p.courses.filter((c) => c.e && match(c));
+      const slots = p.electiveSlots?.[String(ys)];
+      html = (slots ? `<p class="notice info">${ys}. yarıyılda planda <b>${slots}</b> seçmeli ders yeri var.</p>` : '')
+        + group(`${ys}. yarıyılın seçmelileri`, el.filter((c) => c.s === ys), 0)
+        + group('Diğer seçmeliler', el.filter((c) => c.s !== ys), 30);
+      if (!el.length) html = '<p class="muted small">Bu planda seçmeli ders listesi yok. Seçmelini “Elle ders” ile ekleyebilirsin.</p>';
+    } else {
+      const sems = [...new Set(p.courses.map((c) => c.s))].sort((x, y) => x - y);
+      let k = 0;
+      html = sems.map((n) => { const l = p.courses.filter((c) => c.s === n && match(c)); const h = group(`${n}. yarıyıl${n === ys ? ' (bu dönem)' : n < ys ? ' · alttan' : ' · üstten'}`, l, k); k += l.length; return h; }).join('');
     }
-    const req = list.filter((c) => !c.e); const el = list.filter((c) => c.e);
-    $('#planInfo', form).innerHTML = `${esc(p.faculty)} · ${esc(p.year || '')} öğretim planı · <a href="${esc(p.source)}" target="_blank" rel="noopener">kaynak ↗</a>${q ? '' : ` · ${ys}. yarıyıl`}`;
-    $('#planList', form).innerHTML = list.length
-      ? `${req.length ? `<h3 class="small">${q ? 'Sonuçlar' : 'Zorunlu dersler'}</h3>${req.map(row).join('')}` : ''}${el.length ? `<h3 class="small">Seçmeli dersler <span class="muted">(aldıklarını işaretle)</span></h3>${el.map((c, i) => row(c, i + req.length)).join('')}` : ''}`
-      : '<p class="muted small">Bu yarıyıl için planda ders bulunamadı. Arama kutusunu deneyebilirsin.</p>';
+    $('#planList', form).innerHTML = html || '<p class="muted small">Aramana uyan ders bulunamadı. Listede yoksa “Elle ders” ile ekleyebilirsin.</p>';
     updateCount();
   };
   const updateCount = () => {
     const sum = [...picked.values()].reduce((a, c) => a + (Number(c.a) || 0), 0);
-    $('#planCount', form).textContent = `${picked.size} ders · ${sum} AKTS`;
+    $('#planCount', form).textContent = picked.size ? `${picked.size} ders · ${sum} AKTS seçildi` : 'Eklemek istediklerini işaretle';
   };
   form.addEventListener('change', (e) => {
     if (e.target.dataset.code) {
       const c = current().courses.find((x) => x.c === e.target.dataset.code);
       if (e.target.checked) picked.set(c.c, c); else picked.delete(c.c);
       updateCount();
-    } else if (e.target.name !== 'q') draw(true);
+    } else if (e.target.name === 'program') { picked.clear(); draw(); }
   });
-  form.addEventListener('input', (e) => { if (e.target.name === 'q') draw(false); });
+  form.addEventListener('input', (e) => { if (e.target.name === 'q') draw(); });
   form.addEventListener('click', (e) => { if (e.target.matches('[data-close]')) dialog.close(); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const p = current();
     const added = [...picked.values()].filter((c) => !already.has(c.c.toUpperCase()));
-    added.forEach((c) => sem.courses.push(fromCatalog(c, p)));
-    state.profile = { ...state.profile, programId: p.id, department: state.profile?.department || p.program, year: state.profile?.year || form.sinif.value };
+    const extra = mode === 'alttan' ? 'alttan' : mode === 'secmeli' ? 'secmeli' : '';
+    added.forEach((c) => sem.courses.push(fromCatalog(c, p, extra || (c.e ? 'secmeli' : (c.s !== ys ? 'alttan' : '')))));
     dialog.close();
-    persist(added.length ? `${added.length} ders eklendi 🎉` : 'Yeni ders seçilmedi');
+    persist(added.length ? `${added.length} ders eklendi 🎉` : 'Ders seçilmedi');
     route();
   });
-  draw(true);
+  draw();
 }
 
 /* ---------------- Bölüm → sınıf → dönem seçimi ---------------- */
-const wiz = { step: 1, fac: null, key: null, programId: null, sinif: null };
+// Adımlar: 0 Sen (isteğe bağlı) · 1 Fakülte · 2 Bölüm · 3 Sınıf · 4 Dönem
+const wiz = { step: null, fac: null, key: null, programId: null, sinif: null };
 const isFresh = () => !allCourses().length && !state.profile?.department;
+const TERM_NAMES = { guz: 'Güz', bahar: 'Bahar' };
+const termKey = (donem) => `${ACADEMIC_YEAR} ${TERM_NAMES[donem]}`;
 
-function fromCatalog(c, p) {
+/** Aynı akademik döneme birden fazla kayıt (ör. hem 2. hem 3. sınıf) düşmüşse onları bulur. */
+function duplicateTerms() {
+  const by = {};
+  state.semesters.forEach((x) => { if (x.term) (by[x.term] ||= []).push(x); });
+  return Object.entries(by).filter(([, l]) => l.length > 1);
+}
+function dupNotice() {
+  const d = duplicateTerms();
+  if (!d.length) return '';
+  return d.map(([t, l]) => `<div class="notice warn reveal"><b>${esc(t)}</b> için ${l.length} ayrı kayıt var (${l.map((x) => esc(x.name)).join(', ')}). Bir dönemde tek sınıf olabilir.
+    <div class="row" style="margin-top:8px">${l.map((x) => `<button class="ghost" data-action="keep-sem" data-id="${x.id}">“${esc(x.name)}” kalsın</button>`).join('')}</div></div>`).join('');
+}
+
+function fromCatalog(c, p, extra = '') {
   return {
     id: uid(), code: c.c, name: c.n, instructor: (c.h || []).join(', '), email: '', room: '',
     theory: c.t || 0, practice: c.u || 0, credit: c.k ?? null, ects: c.a || 0,
     kind: !c.t && c.u ? 'practice' : 'theory', elective: !!c.e, color: '', notes: '', slots: [],
-    absences: [], midterm: null, midterm2: null, final: null, makeup: null, letter: '', source: p.id,
+    absences: [], midterm: null, midterm2: null, final: null, makeup: null, letter: '', source: p.id, extra,
   };
 }
 
 function renderSetup() {
   const fresh = isFresh();
+  if (wiz.step == null) wiz.step = fresh ? 0 : 1;
   if (wiz.step === 1) { wiz.fac = null; wiz.key = null; wiz.programId = null; }
-  const head = fresh
-    ? `<header class="welcome reveal"><img src="icons/icon.svg" alt="" width="64" height="64"><div><div class="kicker">KTÜN öğrencileri için</div><h1>Hoş geldin! 👋</h1><p>Bölümünü, sınıfını ve dönemini seç; derslerin kredisi ve AKTS'siyle hazır gelsin. Sonra vize ve final notlarını girersin.</p></div></header>`
-    : pageHead('Ayarlar', 'Bölüm ve dönem seçimi', 'Yeni bir dönem eklemek ya da bölümünü değiştirmek için');
+  const head = fresh && wiz.step <= 1
+    ? `<header class="welcome reveal"><img src="icons/icon.svg" alt="" width="64" height="64"><div><div class="kicker">KTÜN öğrencileri için</div><h1>Hoş geldin! 👋</h1><p>Dört kısa adım: bölüm, sınıf ve dönemini seç; o dönemin dersleri KTÜN öğretim planından hazır gelsin. Her şeyi sonra değiştirebilirsin.</p></div></header>`
+    : pageHead('Seçimlerin', 'Bölüm, sınıf ve dönem', 'İstediğin adıma dokunup geri dönebilirsin');
   if (!catalog) {
     loadCatalog().then(() => { if (location.hash.slice(1) === 'kurulum' || !location.hash || isFresh()) route(); })
       .catch((err) => { view.innerHTML = `${head}<div class="card"><p>Bölüm listesi yüklenemedi (${esc(err.message)}). İnternet bağlantını kontrol et.</p></div>`; });
@@ -781,77 +843,109 @@ function renderSetup() {
   const cards = groups.flatMap((g) => g.cards);
   const card = cards.find((c) => c.key === wiz.key);
   const group = groups.find((g) => g.faculty === wiz.fac);
-  if ((wiz.step >= 2 && !group) || (wiz.step >= 3 && !card)) wiz.step = 1;
+  if ((wiz.step >= 2 && !group) || (wiz.step >= 3 && !card) || (wiz.step >= 4 && !wiz.sinif)) wiz.step = 1;
   const prog = catalog.programs.find((p) => p.id === wiz.programId) || null;
-  const names = ['Fakülte', 'Bölüm', 'Sınıf', 'Dönem'];
-  const steps = `<ol class="steps reveal">${names.map((n, i) => `<li class="${i + 1 < wiz.step ? 'done' : i + 1 === wiz.step ? 'on' : ''}" ${i + 1 < wiz.step ? `data-action="wiz-go" data-step="${i + 1}"` : ''}>${n}</li>`).join('')}</ol>`;
-  const back = wiz.step > 1 ? `<button class="ghost back" data-action="wiz-go" data-step="${wiz.step - 1}">← Geri</button>` : '';
-  const crumbs = [group && `${group.icon} ${esc(group.short)}`, wiz.step > 2 && card && `${card.icon} ${esc(card.name)}${prog?.variant ? ` (${esc(prog.variant)})` : ''}`, wiz.step > 3 && wiz.sinif && `${wiz.sinif}. sınıf`].filter(Boolean);
-  const chosen = crumbs.length ? `<div class="crumbs reveal">${crumbs.map((c) => `<span class="chip">${c}</span>`).join('')}</div>` : '';
+  const prof = state.profile || {};
+
+  const names = ['Sen', 'Fakülte', 'Bölüm', 'Sınıf', 'Dönem'];
+  const steps = `<ol class="steps reveal">${names.map((n, i) => {
+    const cls = i < wiz.step ? 'done' : i === wiz.step ? 'on' : '';
+    const go = i < wiz.step || i === 0 ? `data-action="wiz-go" data-step="${i}" role="button" tabindex="0"` : '';
+    return `<li class="${cls}" ${go}>${n}${i === 0 ? ' <small>isteğe bağlı</small>' : ''}</li>`;
+  }).join('')}</ol>`;
+  // Seçilenler: her biri dokununca o adıma döner.
+  const pick = (step, label) => `<button class="chip pickchip" data-action="wiz-go" data-step="${step}" title="Değiştir">${label} <span aria-hidden="true">✏️</span></button>`;
+  const crumbs = [
+    wiz.step > 1 && group && pick(1, `${group.icon} ${esc(group.short)}`),
+    wiz.step > 2 && card && pick(2, `${card.icon} ${esc(card.name)}${prog?.variant ? ` · ${esc(prog.variant)}` : ''}`),
+    wiz.step > 3 && wiz.sinif && pick(3, `${wiz.sinif}. sınıf`),
+  ].filter(Boolean);
+  const chosen = crumbs.length ? `<div class="crumbs reveal"><span class="small muted">Seçtiklerin:</span>${crumbs.join('')}</div>` : '';
+  const back = wiz.step > 0 ? `<button class="ghost back" data-action="wiz-go" data-step="${wiz.step - 1}">← Bir önceki adım</button>` : '';
   const deptBtn = (c, i) => {
     const count = c.programs.reduce((a, p) => Math.max(a, p.courses.length), 0);
-    const sub = c.missing ? 'Sitede ders listesi yok, elle eklenir' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders`;
-    return `<button class="dept ${c.missing ? 'missing' : ''}" style="--i:${i};--pb:${c.pastel.bg};--pi:${c.pastel.ink}" data-action="wiz-dept" data-key="${esc(c.key)}" data-name="${esc(c.name.toLocaleLowerCase('tr-TR'))}">
+    const sub = c.missing ? 'KTÜN sitesinde ders listesi yok: dersleri sen eklersin' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders`;
+    return `<button class="dept ${c.missing ? 'missing' : ''} ${c.key === wiz.key ? 'sel' : ''}" style="--i:${i};--pb:${c.pastel.bg};--pi:${c.pastel.ink}" data-action="wiz-dept" data-key="${esc(c.key)}" data-name="${esc(c.name.toLocaleLowerCase('tr-TR'))}">
       <span class="emo" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${sub}</small></button>`;
   };
   let body;
-  if (wiz.step === 1) {
+  if (wiz.step === 0) {
+    body = `<form id="meForm" class="card me-card reveal">
+      <h2 class="q" style="margin-top:0">Seni nasıl çağıralım?</h2>
+      <p class="notice info" style="margin-top:0">Bu bilgilerin <b>hiçbiri zorunlu değil</b>. İstersen boş bırakıp “Atla”ya bas. Yalnızca bu cihazda saklanır.</p>
+      <div class="form-grid">
+        <label class="field"><span>Ad soyad ${OPT}</span><input name="name" value="${esc(prof.name || '')}" autocomplete="name" placeholder="ör. Ayşe Yılmaz"></label>
+        <label class="field"><span>Öğrenci numarası ${OPT}</span><input name="number" value="${esc(prof.number || '')}" inputmode="numeric" placeholder="ör. 231234567"></label>
+      </div>
+      <div class="row" style="margin-top:14px"><button type="submit">Devam →</button><button type="button" class="ghost" data-action="wiz-go" data-step="1">Atla</button></div>
+    </form>`;
+  } else if (wiz.step === 1) {
     body = `<h2 class="q">Hangi fakültedesin?</h2>
       <div class="big-choices" id="facGrid">${groups.map((g, i) => { const p = PASTELS[g.p]; return `<button class="choice" style="--i:${i};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-fac" data-fac="${esc(g.faculty)}"><span class="emo">${g.icon}</span><b>${esc(g.short)}</b><small>${g.cards.length} bölüm / program</small></button>`; }).join('')}</div>
       <input class="setup-search" id="deptSearch" type="search" placeholder="🔎 ya da bölümünü yazarak ara" aria-label="Bölüm ara" style="margin-top:18px">
       <div class="dept-grid" id="searchResults" hidden>${cards.map((c, i) => deptBtn(c, i)).join('')}</div>`;
   } else if (wiz.step === 2) {
     body = `<h2 class="q">Bölümün hangisi?</h2><div class="dept-grid">${group.cards.map(deptBtn).join('')}</div>
-      ${card && card.faculty === group.faculty && card.programs.length > 1 ? `<div class="variant-box" style="margin-top:14px"><b>${card.icon} ${esc(card.name)}</b> · Hangi öğretim planına tabisin?
+      ${card && card.faculty === group.faculty && card.programs.length > 1 ? `<div class="variant-box reveal" style="margin-top:14px"><b>${card.icon} ${esc(card.name)}</b> · Hangi öğretim planına tabisin?
         <div class="row" style="margin-top:10px">${card.programs.map((p) => `<button data-action="wiz-prog" data-id="${p.id}">${esc(p.variant || p.program)}</button>`).join('')}</div></div>` : ''}`;
   } else if (wiz.step === 3) {
     const n = prog ? classCount(prog) : (/Meslek/i.test(card.faculty) ? 2 : 4);
     body = `<h2 class="q">Kaçıncı sınıftasın?</h2><div class="big-choices">${Array.from({ length: n }, (_, k) => {
       const p = PASTELS[k % PASTELS.length];
-      return `<button class="choice short" style="--i:${k};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-class" data-n="${k + 1}"><span class="n">${k + 1}.</span><b>sınıf</b></button>`;
+      return `<button class="choice short ${wiz.sinif === k + 1 ? 'sel' : ''}" style="--i:${k};--pb:${p.bg};--pi:${p.ink}" data-action="wiz-class" data-n="${k + 1}"><span class="n">${k + 1}.</span><b>sınıf</b></button>`;
     }).join('')}</div>`;
   } else {
     const term = (donem, i) => {
       const ys = yariyil(wiz.sinif, donem);
       const req = prog ? prog.courses.filter((c) => c.s === ys && !c.e) : [];
-      const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === (donem === 'bahar' ? 'Bahar' : 'Güz'));
-      const look = donem === 'bahar' ? { e: '🌸', bg: 'var(--rose)', ink: 'var(--rose-ink)', n: 'Bahar dönemi' } : { e: '🍂', bg: 'var(--peach)', ink: 'var(--peach-ink)', n: 'Güz dönemi' };
+      const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === TERM_NAMES[donem]);
+      const look = donem === 'bahar' ? { e: '🌸', bg: 'var(--rose)', ink: 'var(--rose-ink)' } : { e: '🍂', bg: 'var(--peach)', ink: 'var(--peach-ink)' };
+      const ex = state.semesters.find((x) => x.term === termKey(donem) && x.courses.length);
+      const note = ex ? `<small class="swap">Şu an: ${esc(ex.name.split('·')[1]?.trim() || ex.name)} · seçersen onun yerine geçer</small>` : '';
       return `<button class="choice" style="--i:${i};--pb:${look.bg};--pi:${look.ink}" data-action="wiz-term" data-donem="${donem}">
-        <span class="emo">${look.e}</span><b>${look.n}</b><small>${t ? rangeText(t) : ''}</small><small>${prog ? `${req.length} ders hazır gelecek` : 'Dersleri sonra elle ekleyeceksin'}</small></button>`;
+        <span class="emo">${look.e}</span><b>${termKey(donem)}</b><small>${t ? rangeText(t) : ''}</small><small>${prog ? `${req.length} zorunlu ders hazır gelecek` : 'Dersleri sonra kendin ekleyeceksin'}</small>${note}</button>`;
     };
-    body = `<h2 class="q">Hangi dönem?</h2><div class="big-choices">${term('guz', 0)}${term('bahar', 1)}</div>`;
+    body = `<h2 class="q">Hangi dönem?</h2><div class="big-choices">${term('guz', 0)}${term('bahar', 1)}</div>
+      <p class="small muted">Her dönem için tek bir sınıf seçilebilir. Alttan ya da üstten aldığın dersleri sonraki ekranda “Ders ekle”den eklersin.</p>`;
   }
-  return `<div class="setup">${head}${steps}${chosen}${body}<div class="row" style="margin-top:18px">${back}${fresh ? '<button class="ghost" data-action="sample" style="margin-left:auto">Sadece göz at (örnek verilerle)</button>' : ''}</div></div>`;
+  return `<div class="setup">${head}${steps}${chosen}<div class="wiz-body" key="${wiz.step}">${body}</div><div class="row" style="margin-top:18px">${back}${fresh ? '<button class="ghost" data-action="sample" style="margin-left:auto">Sadece göz at (örnek verilerle)</button>' : ''}</div></div>`;
 }
 
-function applySetup(donem) {
+async function applySetup(donem) {
   const prog = catalog.programs.find((p) => p.id === wiz.programId) || null;
   const card = departmentCards(catalog).flatMap((g) => g.cards).find((c) => c.key === wiz.key);
   const sinif = Number(wiz.sinif);
   const ys = yariyil(sinif, donem);
-  const termName = donem === 'bahar' ? 'Bahar' : 'Güz';
-  const name = `${ACADEMIC_YEAR} ${termName} · ${sinif}. sınıf`;
-  let sem = state.semesters.find((x) => x.name === name);
+  const term = termKey(donem);
+  const name = `${term} · ${sinif}. sınıf`;
+  const plan = prog ? prog.courses.filter((c) => c.s === ys && !c.e) : [];
+  let sem = state.semesters.find((x) => x.term === term);
+  if (sem && sem.courses.length && (sem.programId !== (prog?.id || '') || sem.yariyil !== ys)) {
+    const codes = new Set(plan.map((c) => c.c.toUpperCase()));
+    const drop = sem.courses.filter((c) => !c.extra && !codes.has((c.code || '').toUpperCase()));
+    const ok = await ask(`${term} için şu an “${sem.name}” kayıtlı. Bir dönemde tek sınıf olabilir; bunun yerine ${card?.name || ''} ${sinif}. sınıf gelsin mi?${drop.length ? ` Eski plandaki ${drop.length} ders kaldırılacak.` : ''} Alttan/seçmeli/elle eklediğin dersler ve aynı kodlu derslerin notları korunur.`, undefined, 'Evet, değiştir');
+    if (!ok) return;
+    sem.courses = sem.courses.filter((c) => !drop.includes(c));
+  }
   if (!sem) {
     const blank = state.semesters.length === 1 && !state.semesters[0].courses.length ? state.semesters[0] : null;
     sem = blank || { id: uid(), courses: [] };
-    sem.name = name;
     if (!blank) state.semesters.push(sem);
   }
-  const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === termName);
+  sem.name = name;
+  sem.term = term;
+  const t = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === TERM_NAMES[donem]);
   sem.startDate = t?.start || sem.startDate || '';
   sem.programId = prog?.id || '';
   sem.yariyil = ys;
   let added = 0;
-  if (prog) {
-    const have = new Set(sem.courses.map((c) => (c.code || '').toUpperCase()));
-    prog.courses.filter((c) => c.s === ys && !c.e && !have.has(c.c.toUpperCase())).forEach((c) => { sem.courses.push(fromCatalog(c, prog)); added += 1; });
-  }
+  const have = new Set(sem.courses.map((c) => (c.code || '').toUpperCase()));
+  plan.filter((c) => !have.has(c.c.toUpperCase())).forEach((c) => { sem.courses.push(fromCatalog(c, prog)); added += 1; });
   state.activeSemester = sem.id;
   state.profile = { ...state.profile, programId: prog?.id || '', department: card?.name || '', faculty: card?.faculty || '', year: String(sinif) };
-  persist(prog ? `${added} ders eklendi · şimdi notlarını gir ✍️` : 'Dönem hazır · derslerini elle ekle');
-  wiz.step = 1;
-  location.hash = prog ? '#notlar' : '#dersler';
+  persist(prog ? `${added} ders hazır · şimdi kontrol et ve notlarını gir ✍️` : 'Dönem hazır · derslerini ekle');
+  wiz.step = null;
+  location.hash = '#notlar';
 }
 
 /* ---------------- Notlarım ---------------- */
@@ -870,17 +964,18 @@ function renderGrades() {
   const { scale } = passLetters();
   if (sem.programId && !catalog) loadCatalog().then(() => { if (location.hash === '#notlar') route(); }).catch(() => {});
   const prog = sem.programId && catalog ? catalog.programs.find((x) => x.id === sem.programId) : null;
-  const have = new Set(sem.courses.map((c) => (c.code || '').toUpperCase()));
-  const electives = prog && sem.yariyil ? prog.courses.filter((c) => c.s === sem.yariyil && c.e && !have.has(c.c.toUpperCase())) : [];
+  const slots = prog?.electiveSlots?.[String(sem.yariyil)] || 0;
+  const pickedEl = sem.courses.filter((c) => c.elective).length;
   const w = state.settings.midtermWeight;
   const cond = scale.conditionalYano ? `${scale.conditional.join(' ve ')} şartlı geçer: dönem ortalaman (YANO) ${fmt(scale.conditionalYano)} ve üzeriyse başarılı sayılır.` : `DC şartlı geçer (mezuniyette en çok ${scale.maxConditionalForGraduation} ders).`;
   const sub = [state.profile?.department, prog?.variant].filter(Boolean).map(esc).join(' · ');
-  return `${pageHead(esc(sem.name), 'Notlarım', sub || 'Vize ve final notlarını gir', '<a class="btn ghost" href="#kurulum" style="text-decoration:none">🏫 Dönem / bölüm değiştir</a>')}
-    <div class="card reveal" style="margin-bottom:14px">
-      <div class="card-h"><h2>Harf notu aralıkları</h2><span class="small muted">${esc(scale.label)}</span></div>
+  return `${pageHead(esc(sem.name), 'Derslerim ve notlarım', sub || 'Vize ve final notlarını gir', '<a class="btn ghost" href="#kurulum" style="text-decoration:none">✏️ Bölüm / sınıf / dönem</a><button class="accent" data-action="add-menu">+ Ders ekle</button>')}
+    ${dupNotice()}
+    <p class="notice info reveal">Dersler KTÜN öğretim planından geldi. Ders adı, hoca, kredi, AKTS ya da devam bilgisi farklıysa kartın üstündeki <b>✏️</b> ile düzeltebilirsin.</p>
+    <details class="card reveal fold" style="margin-bottom:14px"><summary><b>Harf notu aralıkları ve hesap kuralı</b> <span class="small muted">${esc(scale.label)}</span></summary>
       ${rangesStrip()}
       <p class="small muted" style="margin:10px 0 0">Yarıyıl içi = vizelerin ortalaması. Başarı puanı = yarıyıl içi × %${w} + final × %${100 - w}. Finalden (ya da bütünlemeden) ${state.settings.finalMin} altı FF. ${cond}</p>
-    </div>
+    </details>
     <div class="kpis">
       <div class="kpi" style="--i:0;--pb:var(--sky);--pi:var(--sky-ink)"><div class="lbl">Dönem ortalaması (YANO)</div><div class="num" id="kYano">${fmt(p.yano.avg)}</div></div>
       <div class="kpi" style="--i:1;--pb:var(--lav);--pi:var(--lav-ink)"><div class="lbl">Genel ortalama (GANO)</div><div class="num" id="kGano">${fmt(sum.gano.avg)}</div></div>
@@ -889,8 +984,22 @@ function renderGrades() {
     ${prog?.hoursMissing ? '<p class="notice">Bu bölümün KTÜN ders listesinde kredi ve haftalık saat yok; dersler AKTS ve hocasıyla geldi. Devamsızlık takibi için haftalık saati <a href="#dersler">Ders bilgileri</a>nden girebilirsin.</p>' : ''}
     ${p.rows.length ? `<div class="gcards">${p.rows.map((r, i) => gradeCard(r.course, i)).join('')}</div>`
     : `<div class="card empty reveal"><span class="big">📝</span><p>Bu dönemde ders yok.</p><a class="btn" href="#kurulum" style="text-decoration:none">🏫 Bölüm ve dönem seç</a></div>`}
-    ${electives.length ? `<div class="card reveal" style="margin-top:14px"><div class="card-h"><h2>Bu dönemin seçmeli dersleri</h2><span class="small muted">Aldıklarına dokun, eklensin</span></div>
-      <div class="elect">${electives.map((c) => `<button data-action="add-elective" data-code="${esc(c.c)}">+ ${esc(c.n)} <span class="muted">· ${c.a} AKTS</span></button>`).join('')}</div></div>` : ''}`;
+    ${addBox(slots, pickedEl)}`;
+}
+
+const EXTRA_TEXT = { alttan: 'Alttan', secmeli: 'Seçmeli', elle: 'Elle eklendi' };
+
+/** Notlar sayfasının altındaki "Ders ekle" alanı. */
+function addBox(slots = 0, pickedEl = 0) {
+  const el = slots ? `<span class="small">Bu dönem planda <b>${slots}</b> seçmeli ders var · eklediğin: <b>${pickedEl}</b></span>` : '';
+  const b = (mode, e, t, d, c, i) => `<button class="choice" data-action="add-${mode}" style="--i:${i};--pb:var(--${c});--pi:var(--${c}-ink)"><span class="emo">${e}</span><b>${t}</b><small>${d}</small></button>`;
+  return `<section class="card addbox reveal" id="dersEkle" style="margin-top:16px">
+    <div class="card-h"><h2>➕ Ders ekle</h2>${el}</div>
+    <div class="big-choices">
+      ${b('alttan', '🔁', 'Alttan / üstten ders', 'Planın başka döneminden ara, seç', 'sky', 0)}
+      ${b('secmeli', '🎯', 'Seçmeli ders', 'Bölümünün seçmeli derslerinden seç', 'lav', 1)}
+      ${b('elle', '✍️', 'Elle ders', 'Listede yoksa adını, kredisini kendin yaz', 'mint', 2)}
+    </div></section>`;
 }
 
 function gradeCard(c, i = 0) {
@@ -899,7 +1008,8 @@ function gradeCard(c, i = 0) {
   const a = attendance(c, state.settings);
   const meta = [(c.theory || c.practice) ? `${c.theory || 0}+${c.practice || 0} saat` : '', c.credit != null ? `${fmt(c.credit, c.credit % 1 ? 1 : 0)} kredi` : '', `${esc(c.ects)} AKTS`, esc(c.instructor)].filter(Boolean).join(' · ');
   return `<article class="card gcard reveal" style="--i:${i};${pastelVars(c)}" data-id="${c.id}">
-    <div class="gh"><div><span class="code">${esc(c.code || 'DERS')}</span><h3>${esc(c.name)}</h3><div class="meta">${meta}</div></div>${c.elective ? '<span class="chip">Seçmeli</span>' : ''}</div>
+    <div class="gh"><div><span class="code">${esc(c.code || 'DERS')}</span>${c.extra && EXTRA_TEXT[c.extra] ? ` <span class="chip tiny">${EXTRA_TEXT[c.extra]}</span>` : c.elective ? ' <span class="chip tiny">Seçmeli</span>' : ''}<h3>${esc(c.name)}</h3><div class="meta">${meta}</div></div>
+      <div class="gtools"><button class="icon" data-action="edit-course" data-id="${c.id}" title="Dersi düzenle" aria-label="${esc(c.name)} dersini düzenle">✏️</button><button class="icon" data-action="delete-course" data-id="${c.id}" title="Dersi kaldır" aria-label="${esc(c.name)} dersini kaldır">🗑️</button></div></div>
     <div class="ginputs">${inp('midterm', 'Vize 1')}${inp('midterm2', 'Vize 2')}${inp('final', 'Final')}${inp('makeup', 'Büt', true)}</div>
     <div class="ginfo">${gradeInfo(c)}</div>
     <div class="gfoot"><span>📅 ${a.total ? `${a.used} / ${a.limit} saat devamsızlık` : 'Devamsızlık: saat yok'}</span>
@@ -1227,6 +1337,14 @@ function renderSettings() {
 }
 
 view.addEventListener('submit', (e) => {
+  if (e.target.id === 'meForm') {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    state.profile = { ...state.profile, name: String(fd.get('name')).trim(), number: String(fd.get('number')).trim() };
+    persist(state.profile.name ? `Merhaba ${state.profile.name.split(' ')[0]} 👋` : '');
+    wiz.step = 1; route();
+    return;
+  }
   if (e.target.id === 'profileForm') {
     e.preventDefault();
     state.profile = { ...state.profile, ...Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, String(v).trim()])) };
@@ -1251,6 +1369,12 @@ view.addEventListener('submit', (e) => {
 });
 
 view.addEventListener('change', async (e) => {
+  if (e.target.dataset.share) {
+    toggleShare(e.target.dataset.share, e.target.checked);
+    persist(e.target.checked ? 'Notun isimsiz olarak eklendi' : 'Notun ortak alandan kaldırıldı');
+    route();
+    return;
+  }
   if (e.target.id === 'semStart') {
     currentSemester().startDate = e.target.value;
     persist('Dönem başlangıcı kaydedildi');
@@ -1275,8 +1399,21 @@ view.addEventListener('click', async (e) => {
   const sem = currentSemester();
   const course = id && allCourses().find((c) => c.id === id);
   switch (action) {
-    case 'add-course': openCourseDialog(null); break;
-    case 'import-plan': openPlanDialog(); break;
+    case 'add-course': case 'add-elle': openCourseDialog(null, { extra: 'elle' }); break;
+    case 'import-plan': openPlanDialog('donem'); break;
+    case 'add-menu': openAddMenu(); break;
+    case 'add-alttan': openPlanDialog('alttan'); break;
+    case 'add-secmeli': openPlanDialog('secmeli'); break;
+    case 'keep-sem': {
+      const keep = state.semesters.find((x) => x.id === id);
+      const others = state.semesters.filter((x) => x.id !== id && x.term === keep.term);
+      if (await ask(`“${keep.name}” kalsın; ${others.map((x) => `“${x.name}”`).join(', ')} ve içindeki notlar silinsin mi?`)) {
+        state.semesters = state.semesters.filter((x) => !others.includes(x));
+        state.activeSemester = keep.id;
+        persist('Dönem düzeltildi'); route();
+      }
+      break;
+    }
     case 'wiz-go': e.preventDefault(); wiz.step = Number(el.dataset.step); route(); break;
     case 'wiz-fac': wiz.fac = el.dataset.fac; wiz.step = 2; route(); scrollTo({ top: 0, behavior: 'smooth' }); break;
     case 'wiz-dept': {
@@ -1289,12 +1426,6 @@ view.addEventListener('click', async (e) => {
     case 'wiz-prog': wiz.programId = el.dataset.id; wiz.step = 3; route(); scrollTo({ top: 0, behavior: 'smooth' }); break;
     case 'wiz-class': wiz.sinif = Number(el.dataset.n); wiz.step = 4; route(); break;
     case 'wiz-term': applySetup(el.dataset.donem); break;
-    case 'add-elective': {
-      const prog = catalog?.programs.find((x) => x.id === sem.programId);
-      const c = prog?.courses.find((x) => x.c === el.dataset.code);
-      if (c) { sem.courses.push(fromCatalog(c, prog)); persist(`${c.n} eklendi`); route(); }
-      break;
-    }
     case 'add-slot': openSlotDialog({ courseId: id }); break;
     case 'edit-slot': openSlotDialog({ courseId: id, k: Number(el.dataset.k) }); break;
     case 'edit-course': openCourseDialog(course); break;
@@ -1322,7 +1453,9 @@ view.addEventListener('click', async (e) => {
     case 'add-semester': {
       const name = $('#newSemName').value.trim();
       if (!name) { toast('Dönem adı yaz'); return; }
-      const s = { id: uid(), name, startDate: '', courses: [] };
+      const term = termOf(name);
+      if (term && state.semesters.some((x) => x.term === term)) { toast(`${term} zaten var: bir dönemde tek sınıf olabilir`); return; }
+      const s = { id: uid(), name, term, startDate: '', courses: [] };
       state.semesters.push(s);
       state.activeSemester = s.id;
       persist('Dönem eklendi'); route();
@@ -1331,7 +1464,11 @@ view.addEventListener('click', async (e) => {
     case 'rename-semester': {
       const s = state.semesters.find((x) => x.id === id);
       const name = await ask('Yeni dönem adı', s.name);
-      if (name) { s.name = name.trim(); persist(); route(); }
+      if (name) {
+        const term = termOf(name);
+        if (term && state.semesters.some((x) => x.id !== s.id && x.term === term)) { toast(`${term} zaten var`); return; }
+        s.name = name.trim(); s.term = term; persist(); route();
+      }
       break;
     }
     case 'delete-semester':
@@ -1346,7 +1483,7 @@ view.addEventListener('click', async (e) => {
     case 'export': exportJson(state); break;
     case 'wipe':
       if (await ask('Tüm dersler, notlar ve devamsızlıklar kalıcı olarak silinecek. Emin misin?')) {
-        try { localStorage.clear(); } catch { /* depolama kapalı */ } state = load(); persist('Veriler silindi'); location.hash = '#ozet'; route();
+        try { localStorage.clear(); } catch { /* depolama kapalı */ } state = load(); wiz.step = null; persist('Veriler silindi'); location.hash = '#ozet'; route();
       }
       break;
     case 'add-event': openEventDialog(null, el.dataset.date); break;
@@ -1372,7 +1509,7 @@ view.addEventListener('click', async (e) => {
     case 'cal-prev': calOffset -= 1; route(); break;
     case 'cal-next': calOffset += 1; route(); break;
     case 'print': try { window.print(); } catch { toast('Yazdırma bu ortamda kullanılamıyor'); } break;
-    case 'sample': state = sampleData(); persist('Örnek veriler yüklendi'); route(); break;
+    case 'sample': state = sampleData(); wiz.step = null; persist('Örnek veriler yüklendi'); route(); break;
     default: break;
   }
 });
@@ -1384,4 +1521,11 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
+initShare({
+  state: () => state,
+  currentSemester,
+  pastelVars,
+  pageHead,
+  rerender: () => { if (location.hash === '#sinif') route(); },
+});
 route();

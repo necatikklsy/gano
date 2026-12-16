@@ -2,6 +2,14 @@ import { DEFAULTS } from './rules.js';
 
 const KEY = 'gano.v1';
 
+/** "2026-2027 Güz · 2. sınıf" gibi bir addan akademik dönemi çıkarır: "2026-2027 Güz". */
+export function termOf(name) {
+  const m = String(name || '').match(/(\d{4})\s*-\s*(\d{4})\s+(Güz|Bahar|Yaz)/i);
+  if (!m) return '';
+  const t = m[3].toLocaleLowerCase('tr-TR');
+  return `${m[1]}-${m[2]} ${t === 'güz' ? 'Güz' : t === 'bahar' ? 'Bahar' : 'Yaz'}`;
+}
+
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 
 function emptyState() {
@@ -9,9 +17,10 @@ function emptyState() {
   return {
     version: 1,
     settings: { ...DEFAULTS },
-    semesters: [{ id, name: '2026-2027 Güz', startDate: '2026-09-14', courses: [] }],
+    semesters: [{ id, name: '2026-2027 Güz', term: '2026-2027 Güz', startDate: '2026-09-14', courses: [] }],
     activeSemester: id,
     profile: {},
+    share: {},
     events: [],
   };
 }
@@ -21,9 +30,11 @@ function normalize(s) {
   s.settings = { ...DEFAULTS, ...(s.settings || {}) };
   s.semesters.forEach((sem) => {
     sem.id = sem.id || uid();
+    sem.term = sem.term || termOf(sem.name);
     sem.courses = (sem.courses || []).map((c) => ({ absences: [], slots: [], ...c, id: c.id || uid() }));
   });
   s.profile = s.profile || {};
+  s.share = s.share || {};
   s.events = (s.events || []).map((e) => ({ ...e, id: e.id || uid() }));
   if (!s.semesters.some((x) => x.id === s.activeSemester)) s.activeSemester = s.semesters[s.semesters.length - 1].id;
   return s;

@@ -64,4 +64,13 @@ Derleme adımı yoktur; depo kökü olduğu gibi yayınlanır.
 
 ## KTÜN ders kataloğu
 
-`data/ktun-dersler.json`, KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" PDF/XLSX dosyalarından okundu (2026-12-16). Ham veriden üretmek için: `python3 tools/build_catalog.py ham.json data/ktun-dersler.json`. Mimarlık ve Çevre Mühendisliği dersleri bölümlerin "Bölüm Dersleri" sayfasından alındı (`tools/add_bolum_dersleri.py`); bu listede kredi ve haftalık saat yok. Endüstri Ürünleri Tasarımı'nın sitede ders listesi yok, dersleri elle eklenir.
+`data/ktun-dersler.json` (45 program, 3.079 ders), KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" PDF/XLSX dosyalarından okundu (2026-12-16). Ham veriden üretmek için: `python3 tools/build_catalog.py ham.json data/ktun-dersler.json`, ardından düzeltmeler için `python3 tools/fix_catalog.py data/ktun-dersler.json`.
+
+- `tools/fix_catalog.py`, planlar yeniden okunarak bulunan kayma hatalarını (`tools/raw/fix.txt`) düzeltir. Ayrıca Mimarlık'ın 2026-2027 öğretim planını (MIM kodlu, `tools/raw/mim-plan.txt`) ve Çevre Mühendisliği'nin 2026-2027 Güz planlarını (`tools/raw/cev-guz.txt`) işler, Makine ve İnşaat İkinci Öğretim planlarını ekler.
+- Çevre'nin Bahar dersleri ve İç Mimarlık "Bölüm Dersleri" listesinden gelir; bu listede kredi ve haftalık saat yoktur.
+- Endüstri Ürünleri Tasarımı'nın sitede ders listesi yoktur.
+- Öğrenci her dersin adını, hocasını, kredisini, AKTS'sini ve devam türünü kendi kaydında düzeltebilir.
+
+## Sınıf ortalaması
+
+`js/share.js`, claude.ai bağlantısında Artifact `db` yeteneğiyle çalışır. Her kişi isterse, ders ders, puanlarını `sinif/<anonim kimlik>` belgesine yazar; isim, numara ya da bölüm gönderilmez. Bir dersin ortalaması en az 3 kişi girince gösterilir. Başka bir sunucuda bu bölüm yalnızca kişinin kendi notlarını gösterir.
