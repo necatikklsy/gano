@@ -5,7 +5,7 @@ Kurulum ya da sunucu gerektirmez; her tarayıcıda (Chrome, Safari, Firefox, Edg
 
 ## Özellikler
 
-- **Bölüm seçimi:** ilk açılışta fakültelere göre gruplanmış, sembollü ve pastel renkli bölüm kartları → sınıf (1–4, MYO'da 1–2) → Güz / Bahar. Seçilen yarıyılın zorunlu dersleri KTÜN öğretim planından kodu, kredisi, AKTS'si ve hocasıyla gelir; seçmeliler tek dokunuşla eklenir (`data/ktun-dersler.json`, 40 program, 2.646 ders)
+- **Bölüm seçimi:** ilk açılışta fakültelere göre gruplanmış, sembollü ve pastel renkli bölüm kartları → sınıf (1–4, MYO'da 1–2) → Güz / Bahar. Seçilen yarıyılın zorunlu dersleri KTÜN öğretim planından kodu, kredisi, AKTS'si ve hocasıyla gelir; seçmeliler tek dokunuşla eklenir (`data/ktun-dersler.json`, 43 program, 2.922 ders)
 - **Notlarım:** her ders için Vize 1, Vize 2, Final (ve Büt) girişi. Vize girildiği anda "geçmek için finalden en az kaç" ve her harf notu için gereken final puanı görünür; harf aralıkları şeridi üstte
 - **Derslerim:** ders kodu, adı, öğretim üyesi, e-posta, derslik, teorik + uygulama saati, kredi, AKTS, seçmeli/zorunlu, ders saatleri
 - **Notlar:** yarıyıl içi, final ve bütünleme girişi; başarı puanı, harf notu, geçti/şartlı/kaldı durumu; YANO ve GANO (AKTS ağırlıklı, tekrar edilen dersin son notu sayılır)
@@ -64,4 +64,4 @@ Derleme adımı yoktur; depo kökü olduğu gibi yayınlanır.
 
 ## KTÜN ders kataloğu
 
-`data/ktun-dersler.json`, KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" PDF/XLSX dosyalarından okundu (2026-12-16). Ham veriden üretmek için: `python3 tools/build_catalog.py ham.json data/ktun-dersler.json`. Mimarlık, Endüstri Ürünleri Tasarımı ve Çevre Mühendisliği planları sitede okunabilir biçimde bulunamadı; bu bölümler seçilebilir, dersleri elle eklenir.
+`data/ktun-dersler.json`, KTÜN bölüm sayfalarındaki "Eğitim Öğretim Planı" PDF/XLSX dosyalarından okundu (2026-12-16). Ham veriden üretmek için: `python3 tools/build_catalog.py ham.json data/ktun-dersler.json`. Mimarlık ve Çevre Mühendisliği dersleri bölümlerin "Bölüm Dersleri" sayfasından alındı (`tools/add_bolum_dersleri.py`); bu listede kredi ve haftalık saat yok. Endüstri Ürünleri Tasarımı'nın sitede ders listesi yok, dersleri elle eklenir.

@@ -790,7 +790,7 @@ function renderSetup() {
   const chosen = crumbs.length ? `<div class="crumbs reveal">${crumbs.map((c) => `<span class="chip">${c}</span>`).join('')}</div>` : '';
   const deptBtn = (c, i) => {
     const count = c.programs.reduce((a, p) => Math.max(a, p.courses.length), 0);
-    const sub = c.missing ? 'Dersleri elle eklenir' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders`;
+    const sub = c.missing ? 'Sitede ders listesi yok, elle eklenir' : c.programs.length > 1 ? `${c.programs.length} öğretim planı` : `${count} ders`;
     return `<button class="dept ${c.missing ? 'missing' : ''}" style="--i:${i};--pb:${c.pastel.bg};--pi:${c.pastel.ink}" data-action="wiz-dept" data-key="${esc(c.key)}" data-name="${esc(c.name.toLocaleLowerCase('tr-TR'))}">
       <span class="emo" aria-hidden="true">${c.icon}</span><b>${esc(c.name)}</b><small>${sub}</small></button>`;
   };
@@ -886,6 +886,7 @@ function renderGrades() {
       <div class="kpi" style="--i:1;--pb:var(--lav);--pi:var(--lav-ink)"><div class="lbl">Genel ortalama (GANO)</div><div class="num" id="kGano">${fmt(sum.gano.avg)}</div></div>
       <div class="kpi" style="--i:2;--pb:var(--mint);--pi:var(--mint-ink)"><div class="lbl">Notu tamamlanan</div><div class="num" id="kDone">${p.rows.filter((r) => r.result).length} / ${p.rows.length}</div></div>
     </div>
+    ${prog?.hoursMissing ? '<p class="notice">Bu bölümün KTÜN ders listesinde kredi ve haftalık saat yok; dersler AKTS ve hocasıyla geldi. Devamsızlık takibi için haftalık saati <a href="#dersler">Ders bilgileri</a>nden girebilirsin.</p>' : ''}
     ${p.rows.length ? `<div class="gcards">${p.rows.map((r, i) => gradeCard(r.course, i)).join('')}</div>`
     : `<div class="card empty reveal"><span class="big">📝</span><p>Bu dönemde ders yok.</p><a class="btn" href="#kurulum" style="text-decoration:none">🏫 Bölüm ve dönem seç</a></div>`}
     ${electives.length ? `<div class="card reveal" style="margin-top:14px"><div class="card-h"><h2>Bu dönemin seçmeli dersleri</h2><span class="small muted">Aldıklarına dokun, eklensin</span></div>
@@ -896,7 +897,7 @@ function gradeCard(c, i = 0) {
   const letters = lettersOf(state.settings.scale);
   const inp = (f, label, opt) => `<label class="${opt ? 'opt' : ''}">${label}<input inputmode="decimal" data-field="${f}" value="${esc(c[f] ?? '')}" placeholder="—" aria-label="${esc(c.name)} ${label}"></label>`;
   const a = attendance(c, state.settings);
-  const meta = [`${c.theory || 0}+${c.practice || 0} saat`, c.credit != null ? `${fmt(c.credit, c.credit % 1 ? 1 : 0)} kredi` : '', `${esc(c.ects)} AKTS`, esc(c.instructor)].filter(Boolean).join(' · ');
+  const meta = [(c.theory || c.practice) ? `${c.theory || 0}+${c.practice || 0} saat` : '', c.credit != null ? `${fmt(c.credit, c.credit % 1 ? 1 : 0)} kredi` : '', `${esc(c.ects)} AKTS`, esc(c.instructor)].filter(Boolean).join(' · ');
   return `<article class="card gcard reveal" style="--i:${i};${pastelVars(c)}" data-id="${c.id}">
     <div class="gh"><div><span class="code">${esc(c.code || 'DERS')}</span><h3>${esc(c.name)}</h3><div class="meta">${meta}</div></div>${c.elective ? '<span class="chip">Seçmeli</span>' : ''}</div>
     <div class="ginputs">${inp('midterm', 'Vize 1')}${inp('midterm2', 'Vize 2')}${inp('final', 'Final')}${inp('makeup', 'Büt', true)}</div>
