@@ -9,7 +9,7 @@ function emptyState() {
   return {
     version: 1,
     settings: { ...DEFAULTS },
-    semesters: [{ id, name: '2026-2027 Güz', startDate: '2026-09-21', courses: [] }],
+    semesters: [{ id, name: '2026-2027 Güz', startDate: '2026-09-14', courses: [] }],
     activeSemester: id,
     profile: {},
     events: [],
@@ -75,7 +75,7 @@ export function sampleData() {
     },
     events: [
       { id: uid(), title: 'Veri Yapıları ödev 2', type: 'homework', date: day(2), time: '23:59', note: '' },
-      { id: uid(), title: 'Diferansiyel Denklemler finali', type: 'final', date: day(9), time: '10:00', note: 'A-104' },
+      { id: uid(), title: 'Diferansiyel Denklemler finali', type: 'final', date: '2027-01-04', time: '10:00', note: 'A-104' },
       { id: uid(), title: 'Devre Analizi laboratuvar raporu', type: 'project', date: day(5), time: '17:00', note: '' },
       { id: uid(), title: 'Mesleki İngilizce sunumu', type: 'other', date: day(14), time: '10:30', note: '' },
     ],
@@ -89,7 +89,7 @@ export function sampleData() {
         ],
       },
       {
-        id: s2, name: '2026-2027 Güz', startDate: '2026-09-21',
+        id: s2, name: '2026-2027 Güz', startDate: '2026-09-14',
         courses: [
           c({ code: 'BIL2001', name: 'Veri Yapıları', instructor: 'Örnek Hoca 4', room: 'D-201', theory: 3, practice: 2, credit: 4, ects: 6, midterm: 72, final: 80,
             slots: [{ day: 0, start: '09:30', end: '12:20' }, { day: 2, start: '13:30', end: '15:20' }],

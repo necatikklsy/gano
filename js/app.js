@@ -2,6 +2,7 @@ import {
   SCALES, DEFAULTS, getScale, lettersOf, courseResult, summarize, requiredFinal, attendance,
 } from './rules.js';
 import { load, save, uid, exportJson, importJson, sampleData } from './store.js';
+import { ACADEMIC_EVENTS, ACADEMIC_KINDS, ACADEMIC_SOURCE, ACADEMIC_YEAR, academicOn, academicUpcoming } from './academic.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = $('#view');
@@ -24,6 +25,8 @@ const LEVEL_TEXT = { ok: 'Güvende', warn: 'Dikkat', danger: 'Sınırda', over: 
 /* ---------------- yardımcılar ---------------- */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? '—' : Number(n).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+/** Yerel saate göre YYYY-AA-GG (toISOString UTC'ye kaydırır). */
+const localIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const num = (v) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
 
 function persist(msg) {
@@ -54,8 +57,8 @@ function courseColor(course) {
 
 function weekOf(dateStr, startStr) {
   if (!dateStr || !startStr) return null;
-  const d = new Date(dateStr);
-  const s = new Date(startStr);
+  const d = new Date(`${dateStr}T00:00`);
+  const s = new Date(`${startStr}T00:00`);
   const w = Math.floor((d - s) / (7 * 864e5)) + 1;
   return w >= 1 && w <= state.settings.weeks ? w : null;
 }
@@ -191,6 +194,7 @@ function renderSummary() {
     </div>
     <div class="card reveal" style="--i:1">
       <div class="row spread"><h2>Yaklaşanlar</h2><a class="small" href="#takvim">Takvim →</a></div>
+      ${(() => { const x = nextExamPeriod(); if (!x) return ''; const d = dayDiff(x.start); return `<div class="exam-banner"><span>🎯 <b>${esc(x.title)}</b><br><span class="small">${rangeText(x)}</span></span><span class="ev-count">${d <= 0 ? '<b>Şu an</b>' : `<b data-count="${d}" data-dec="0">0</b><small>gün</small>`}</span></div>`; })()}
       ${upcoming.length ? `<ul class="upcoming">${upcoming.map((e, i) => eventRow(e, i)).join('')}</ul>` : '<p class="muted small">Yaklaşan sınav ya da ödev yok. <a href="#takvim">Ekle</a></p>'}
     </div>
     <div class="card reveal" style="--i:2">
@@ -303,12 +307,15 @@ function renderCalendar() {
   const first = (new Date(y, m, 1).getDay() + 6) % 7; // Pazartesi = 0
   const daysIn = new Date(y, m + 1, 0).getDate();
   const iso = (d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localIso();
   const cells = [];
   for (let i = 0; i < first; i++) cells.push('<div class="cd empty-cell"></div>');
   for (let d = 1; d <= daysIn; d++) {
     const evs = (state.events || []).filter((e) => e.date === iso(d));
-    cells.push(`<button class="cd ${iso(d) === todayIso ? 'today' : ''}" data-action="add-event" data-date="${iso(d)}" style="--i:${d}" aria-label="${d} ${base.toLocaleDateString('tr-TR', { month: 'long' })}${evs.length ? `, ${evs.length} etkinlik` : ''}">
+    const acad = academicOn(iso(d));
+    const ak = acad.find((a) => a.kind === 'exam') || acad.find((a) => a.kind === 'holiday') || acad[0];
+    const tip = acad.map((a) => a.title).join(', ');
+    cells.push(`<button class="cd ${iso(d) === todayIso ? 'today' : ''} ${ak ? `ak-${ak.kind}` : ''}" data-action="add-event" data-date="${iso(d)}" style="--i:${d}" title="${esc(tip)}" aria-label="${d} ${base.toLocaleDateString('tr-TR', { month: 'long' })}${tip ? `, ${esc(tip)}` : ''}${evs.length ? `, ${evs.length} etkinlik` : ''}">
       <span class="cn">${d}</span>
       <span class="cdots">${evs.slice(0, 3).map((e) => `<i style="background:${(EVENT_TYPES[e.type] || EVENT_TYPES.other).color}"></i>`).join('')}</span>
     </button>`);
@@ -327,13 +334,56 @@ function renderCalendar() {
         </div>
         <div class="cal">${['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((d) => `<div class="cw">${d}</div>`).join('')}${cells.join('')}</div>
         <div class="legend small">${Object.values(EVENT_TYPES).map((t) => `<span class="lg" style="background:${t.color}"></span>${t.label}`).join(' ')}</div>
+        <div class="legend small"><b>KTÜN:</b> <span class="lg ak-exam"></span>Sınav dönemi <span class="lg ak-holiday"></span>Tatil <span class="lg ak-reg"></span>Kayıt <span class="lg ak-result"></span>Not ilanı <span class="lg ak-term"></span>Dönem başı/sonu</div>
+        ${monthAcademic(y, m)}
       </div>
       <div class="card reveal" style="--i:1">
-        <h2>Yaklaşanlar</h2>
+        ${academicCard()}
+        <h2 style="margin-top:18px">Sınavlarım ve ödevlerim</h2>
         ${next.length ? list(next) : '<p class="muted small">Yaklaşan etkinlik yok. Takvimde bir güne dokunarak ekleyebilirsin.</p>'}
         ${past.length ? `<details><summary class="small muted">Geçmiş (${past.length})</summary>${list(past)}</details>` : ''}
       </div>
     </div>`;
+}
+
+/** Bu aydaki KTÜN akademik takvim kayıtları. */
+function monthAcademic(y, m) {
+  const a = `${y}-${String(m + 1).padStart(2, '0')}-01`;
+  const b = `${y}-${String(m + 1).padStart(2, '0')}-31`;
+  const items = ACADEMIC_EVENTS.filter((e) => e.start <= b && e.end >= a).sort((p, q) => p.start.localeCompare(q.start));
+  if (!items.length) return '';
+  return `<ul class="acad-month small">${items.map((e) => `<li><span class="lg ak-${e.kind}"></span>${esc(e.title)} <span class="muted">${rangeText(e)}</span></li>`).join('')}</ul>`;
+}
+
+function rangeText(e) {
+  const f = (iso, opt) => new Date(`${iso}T00:00`).toLocaleDateString('tr-TR', opt);
+  if (e.start === e.end) return f(e.start, { day: 'numeric', month: 'long' });
+  return `${f(e.start, { day: 'numeric', month: 'short' })} – ${f(e.end, { day: 'numeric', month: 'short' })}`;
+}
+
+/** Akademik takvimde sıradaki kayıtlar, geri sayımla. */
+function academicCard(limit = 6) {
+  const t = localIso();
+  const list = academicUpcoming(t).filter((e) => e.kind !== 'term' || e.start >= t);
+  const row = (e, i) => {
+    const d = dayDiff(e.start);
+    const ongoing = d <= 0;
+    return `<li class="ev reveal ${e.kind === 'exam' && d <= 14 ? 'soon' : ''}" style="--i:${i};--c:${ACADEMIC_KINDS[e.kind].color}">
+      <span class="ev-icon" aria-hidden="true">${{ exam: '🎯', term: '🏫', reg: '🗂️', result: '📢', holiday: '🎉' }[e.kind]}</span>
+      <span class="ev-body"><b>${esc(e.title)}</b><span class="small muted">${ACADEMIC_KINDS[e.kind].label} · ${rangeText(e)}</span></span>
+      <span class="ev-count">${ongoing ? '<b>Şu an</b>' : `<b data-count="${d}" data-dec="0">0</b><small>gün</small>`}</span>
+    </li>`;
+  };
+  return `<div class="row spread"><h2>KTÜN akademik takvimi</h2><a class="small" href="${ACADEMIC_SOURCE}" target="_blank" rel="noopener">Kaynak ↗</a></div>
+    <ul class="upcoming">${list.slice(0, limit).map(row).join('')}</ul>
+    ${list.length > limit ? `<details><summary class="small muted">Tümünü göster (${list.length})</summary><ul class="upcoming">${list.slice(limit).map(row).join('')}</ul></details>` : ''}
+    <p class="small muted">${ACADEMIC_YEAR} önlisans ve lisans takvimi. Üniversitenin yayımladığı dosya adı "taslak" içeriyor; kesin tarihler için kaynağa bak.</p>`;
+}
+
+/** Özet sayfası için sıradaki sınav dönemi. */
+function nextExamPeriod() {
+  const t = localIso();
+  return ACADEMIC_EVENTS.filter((e) => e.kind === 'exam' && e.end >= t).sort((a, b) => a.start.localeCompare(b.start))[0];
 }
 
 function openEventDialog(ev, presetDate) {
@@ -345,7 +395,7 @@ function openEventDialog(ev, presetDate) {
       <label class="field">Tür<select name="type">${Object.entries(EVENT_TYPES).map(([k, t]) => `<option value="${k}" ${e.type === k ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select></label>
       <label class="field">Ders<select name="course"><option value="">—</option>${courses.map((c) => `<option value="${c.id}" ${e.courseId === c.id ? 'selected' : ''}>${esc(c.code || c.name)}</option>`).join('')}</select></label>
       <label class="field wide">Başlık<input name="title" value="${esc(e.title)}" placeholder="Boş bırakırsan ders ve türden oluşur"></label>
-      <label class="field">Tarih<input type="date" name="date" required value="${esc(e.date || presetDate || new Date().toISOString().slice(0, 10))}"></label>
+      <label class="field">Tarih<input type="date" name="date" required value="${esc(e.date || presetDate || localIso())}"></label>
       <label class="field">Saat<input type="time" name="time" value="${esc(e.time || '')}"></label>
       <label class="field wide">Not / yer<input name="note" value="${esc(e.note)}" placeholder="ör. A-104, konu 1-5"></label>
     </div>
@@ -578,7 +628,7 @@ view.addEventListener('change', (e) => {
 /* ---------------- Devamsızlık ---------------- */
 function renderAttendance() {
   const sem = currentSemester();
-  const nowWeek = weekOf(new Date().toISOString().slice(0, 10), sem.startDate);
+  const nowWeek = weekOf(localIso(), sem.startDate);
   const cards = sem.courses.map((c, i) => {
     const a = attendance(c, state.settings);
     const pct = a.total ? Math.min(100, (a.used / a.total) * 100) : 0;
@@ -617,7 +667,7 @@ function renderAttendance() {
     </article>`;
   }).join('');
   return `<div class="row spread"><h1>Devamsızlık · ${esc(sem.name)}</h1>
-      <label class="row small">Dönem başlangıcı <input type="date" id="semStart" value="${esc(sem.startDate || '')}"></label></div>
+      <span class="row small"><label class="row">Dönem başlangıcı <input type="date" id="semStart" value="${esc(sem.startDate || '')}"></label><button class="ghost" data-action="start-from-calendar" title="KTÜN akademik takviminden">KTÜN takviminden al</button></span></div>
     <p class="small muted">Teorik derslerde %${state.settings.theoryLimit}, uygulamalı derslerde %${state.settings.practiceLimit} devamsızlık sınırı (${state.settings.weeks} hafta). Çizelgede bir haftaya dokunarak o hafta için hızlı kayıt ekleyebilirsin.</p>
     ${sem.courses.length ? `<div class="grid cols-2">${cards}</div>` : `<div class="card empty"><span class="big">📅</span><p>Önce <a href="#dersler">ders ekle</a>.</p></div>`}`;
 }
@@ -628,7 +678,7 @@ function openAbsenceDialog(course, presetDate) {
   dialog.innerHTML = `<form method="dialog" id="absForm">
     <h2>Devamsızlık ekle · ${esc(course.name)}</h2>
     <div class="form-grid">
-      <label class="field">Tarih<input type="date" name="date" required value="${esc(presetDate || new Date().toISOString().slice(0, 10))}"></label>
+      <label class="field">Tarih<input type="date" name="date" required value="${esc(presetDate || localIso())}"></label>
       <label class="field">Saat<input type="number" name="hours" min="1" max="${Math.max(weekly, 1) * 2}" required value="${weekly || 1}"></label>
       <label class="field wide">Açıklama<input name="note" placeholder="ör. rapor, hastalık"></label>
     </div>
@@ -820,9 +870,9 @@ view.addEventListener('click', async (e) => {
     case 'quick-absence': {
       let date;
       if (sem.startDate) {
-        const d = new Date(sem.startDate);
+        const d = new Date(`${sem.startDate}T00:00`);
         d.setDate(d.getDate() + (Number(el.dataset.week) - 1) * 7);
-        date = d.toISOString().slice(0, 10);
+        date = localIso(d);
       }
       openAbsenceDialog(course, date);
       break;
@@ -873,6 +923,14 @@ view.addEventListener('click', async (e) => {
     case 'delete-event':
       if (await ask('Bu etkinlik silinsin mi?')) { state.events = state.events.filter((x) => x.id !== id); persist('Silindi'); route(); }
       break;
+    case 'start-from-calendar': {
+      const bahar = /bahar/i.test(sem.name);
+      const term = ACADEMIC_EVENTS.find((x) => x.kind === 'term' && x.term === (bahar ? 'Bahar' : 'Güz'));
+      sem.startDate = term.start;
+      persist(`${term.title} başlangıcı: ${rangeText({ start: term.start, end: term.start })}`);
+      route();
+      break;
+    }
     case 'cal-prev': calOffset -= 1; route(); break;
     case 'cal-next': calOffset += 1; route(); break;
     case 'print': try { window.print(); } catch { toast('Yazdırma bu ortamda kullanılamıyor'); } break;

@@ -9,6 +9,7 @@ Kurulum ya da sunucu gerektirmez; her tarayıcıda (Chrome, Safari, Firefox, Edg
 - **Notlar:** yarıyıl içi, final ve bütünleme girişi; başarı puanı, harf notu, geçti/şartlı/kaldı durumu; YANO ve GANO (AKTS ağırlıklı, tekrar edilen dersin son notu sayılır)
 - **Devamsızlık:** ders başına kalan hak, sınır çizgili animasyonlu çubuk, 14 haftalık animasyonlu çizelge, tarihli kayıtlar
 - **Program:** haftalık ders programı
+- **KTÜN akademik takvimi (2026-2027):** ders dönemleri, ara sınav, final, bütünleme, kayıt ve not ilanı tarihleri, resmî tatiller; takvimde işaretli ve geri sayımlı (`js/academic.js`, kaynak: ktun.edu.tr Akademik Takvim)
 - **Takvim:** vize, final, bütünleme, ödev ve proje tarihleri; aylık takvim ve "kaç gün kaldı" geri sayımı
 - **Transkript:** tüm dönemler, katsayı ve ağırlıklı puanlarla; yazdırılabilir / PDF
 - **Özet:** profil ve danışman kartı, yaklaşan sınav/ödevler, YANO-GANO gidişat grafiği, harf notu dağılımı

@@ -337,6 +337,24 @@ details summary { cursor: pointer; margin: 12px 0 8px; }
 .tr-gano b { font-size: 2rem; }
 .tr-sem { margin-bottom: 14px; }
 
+/* KTÜN akademik takvim işaretleri */
+.cd.ak-exam { box-shadow: inset 0 -4px 0 #c53030; }
+.cd.ak-holiday { box-shadow: inset 0 -4px 0 #b7791f; }
+.cd.ak-reg { box-shadow: inset 0 -4px 0 #2f855a; }
+.cd.ak-result { box-shadow: inset 0 -4px 0 #6b46c1; }
+.cd.ak-term { box-shadow: inset 0 -4px 0 #2b6cb0; }
+.lg.ak-exam { background: #c53030; } .lg.ak-holiday { background: #b7791f; } .lg.ak-reg { background: #2f855a; }
+.lg.ak-result { background: #6b46c1; } .lg.ak-term { background: #2b6cb0; }
+.acad-month { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.acad-month .lg { margin: 0 6px 0 0; }
+.exam-banner {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;
+  padding: 10px 12px; border-radius: 12px; color: #fff; --c: #fff;
+  background: linear-gradient(120deg, #9b2c2c, #e05a2b); animation: rise .5s var(--ease) both;
+}
+.exam-banner .ev-count b { color: #fff; }
+.exam-banner .ev-count small { color: rgba(255,255,255,.8); }
+
 @media print {
   .topbar, .tabs, .foot, .no-print, #toast { display: none !important; }
   body { background: #fff; color: #000; }
