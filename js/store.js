@@ -39,7 +39,11 @@ export function load() {
 }
 
 export function save(state) {
-  localStorage.setItem(KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // Gizli sekme ya da kapalı depolama: veriler yalnızca bu oturumda kalır.
+  }
 }
 
 export function exportJson(state) {

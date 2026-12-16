@@ -84,6 +84,29 @@ function animateIn(root) {
   }));
 }
 
+
+/** Tarayıcının confirm/prompt pencereleri yerine sayfa içi onay penceresi. */
+function ask(message, defaultValue) {
+  const withInput = defaultValue !== undefined;
+  dialog.innerHTML = `<form method="dialog" id="askForm">
+    <p style="margin:0;font-weight:600">${esc(message)}</p>
+    ${withInput ? `<input name="v" value="${esc(defaultValue)}" required>` : ''}
+    <div class="actions"><button type="button" class="ghost" data-close>Vazgeç</button><button type="submit" class="${withInput ? '' : 'danger'}">${withInput ? 'Kaydet' : 'Evet, sil'}</button></div>
+  </form>`;
+  return new Promise((resolve) => {
+    const form = $('#askForm', dialog);
+    let result = withInput ? null : false;
+    form.addEventListener('click', (x) => { if (x.target.matches('[data-close]')) dialog.close(); });
+    form.addEventListener('submit', (x) => {
+      x.preventDefault();
+      result = withInput ? new FormData(form).get('v').trim() : true;
+      dialog.close();
+    });
+    dialog.addEventListener('close', () => resolve(result), { once: true });
+    dialog.showModal();
+  });
+}
+
 /* ---------------- yönlendirme ---------------- */
 const VIEWS = { ozet: renderSummary, dersler: renderCourses, notlar: renderGrades, devamsizlik: renderAttendance, program: renderSchedule, takvim: renderCalendar, transkript: renderTranscript, hesap: renderCalc, ayarlar: renderSettings };
 
@@ -778,7 +801,7 @@ view.addEventListener('change', async (e) => {
 });
 
 /* ---------------- tıklama eylemleri ---------------- */
-view.addEventListener('click', (e) => {
+view.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-action]');
   if (!el) return;
   const { action, id } = el.dataset;
@@ -788,7 +811,7 @@ view.addEventListener('click', (e) => {
     case 'add-course': openCourseDialog(null); break;
     case 'edit-course': openCourseDialog(course); break;
     case 'delete-course':
-      if (confirm(`"${course.name}" silinsin mi? Notları ve devamsızlıkları da silinir.`)) {
+      if (await ask(`"${course.name}" silinsin mi? Notları ve devamsızlıkları da silinir.`)) {
         sem.courses = sem.courses.filter((c) => c.id !== id);
         persist('Ders silindi'); route();
       }
@@ -819,13 +842,13 @@ view.addEventListener('click', (e) => {
     }
     case 'rename-semester': {
       const s = state.semesters.find((x) => x.id === id);
-      const name = prompt('Yeni dönem adı', s.name);
+      const name = await ask('Yeni dönem adı', s.name);
       if (name) { s.name = name.trim(); persist(); route(); }
       break;
     }
     case 'delete-semester':
       if (state.semesters.length === 1) { toast('En az bir dönem kalmalı'); return; }
-      if (confirm('Bu dönem ve içindeki tüm dersler silinsin mi?')) {
+      if (await ask('Bu dönem ve içindeki tüm dersler silinsin mi?')) {
         state.semesters = state.semesters.filter((x) => x.id !== id);
         state.activeSemester = state.semesters[state.semesters.length - 1].id;
         persist('Dönem silindi'); route();
@@ -834,8 +857,8 @@ view.addEventListener('click', (e) => {
     case 'reset-settings': state.settings = { ...DEFAULTS }; persist('Varsayılan ayarlar'); route(); break;
     case 'export': exportJson(state); break;
     case 'wipe':
-      if (confirm('Tüm dersler, notlar ve devamsızlıklar kalıcı olarak silinecek. Emin misin?')) {
-        localStorage.clear(); state = load(); persist('Veriler silindi'); location.hash = '#ozet'; route();
+      if (await ask('Tüm dersler, notlar ve devamsızlıklar kalıcı olarak silinecek. Emin misin?')) {
+        try { localStorage.clear(); } catch { /* depolama kapalı */ } state = load(); persist('Veriler silindi'); location.hash = '#ozet'; route();
       }
       break;
     case 'add-event': openEventDialog(null, el.dataset.date); break;
@@ -848,11 +871,11 @@ view.addEventListener('click', (e) => {
       break;
     }
     case 'delete-event':
-      if (confirm('Bu etkinlik silinsin mi?')) { state.events = state.events.filter((x) => x.id !== id); persist('Silindi'); route(); }
+      if (await ask('Bu etkinlik silinsin mi?')) { state.events = state.events.filter((x) => x.id !== id); persist('Silindi'); route(); }
       break;
     case 'cal-prev': calOffset -= 1; route(); break;
     case 'cal-next': calOffset += 1; route(); break;
-    case 'print': window.print(); break;
+    case 'print': try { window.print(); } catch { toast('Yazdırma bu ortamda kullanılamıyor'); } break;
     case 'sample': state = sampleData(); persist('Örnek veriler yüklendi'); route(); break;
     default: break;
   }
